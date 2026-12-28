@@ -32,7 +32,7 @@ router.post('/logout', (_req, res) => {
   res.json({ ok: true });
 });
 
-router.get('/me', authenticate, (_req, res) => {
+router.get('/me', authenticate, (req, res) => {
   res.json({ user: req.user });
 });
 

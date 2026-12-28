@@ -1,9 +1,16 @@
 const { verifyToken } = require('../utils/auth');
 const { findById } = require('../models/User');
 
-function authenticate(req, res, next) {
+function extractToken(req) {
   const header = req.headers.authorization || '';
-  const token = header.startsWith('Bearer ') ? header.slice(7) : null;
+  if (header.startsWith('Bearer ')) return header.slice(7);
+  const cookie = req.headers.cookie || '';
+  const match = cookie.match(/(?:^|;\s*)token=([^;]*)/);
+  return match ? decodeURIComponent(match[1]) : null;
+}
+
+function authenticate(req, res, next) {
+  const token = extractToken(req);
   if (!token) return res.status(401).json({ error: 'Authentication required' });
   const payload = verifyToken(token);
   if (!payload) return res.status(401).json({ error: 'Invalid or expired token' });
