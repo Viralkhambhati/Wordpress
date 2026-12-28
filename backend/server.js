@@ -20,4 +20,4 @@ app.use('/api/public', require('./routes/public'));
 
 app.get('/api/health', (_req, res) => res.json({ ok: true }));
 
-app.listen(PORT, () => console.log(`CMS backend running on http://localhost:${PORT}`));
+app.listen(PORT, () => console.log(`backend running on http://localhost:${PORT}`));
