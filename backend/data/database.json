@@ -1,0 +1,91 @@
+{
+  "users": [
+    {
+      "id": 1,
+      "name": "Admin",
+      "email": "admin@cms.local",
+      "password": "8f4dde556b1858c4ee2e11fd13ea5132:93eb569d10b6b061d6d0b4721ac20a0887a3187b623253c9b63955baa4015edc9fd69f6f9ca842aad3fdfa6a8e955d0a1bafd6dbe1eed348729483470c090e74",
+      "role": "admin",
+      "createdAt": "2026-12-28T10:04:51.676Z"
+    },
+    {
+      "id": 2,
+      "name": "Test User",
+      "email": "test@example.com",
+      "password": "ee12e6dab4f854614202482662a2c429:d5f94245d6ac451971bb75dc71ab49e4e74f2aa3820623dc68a6f73bfd710b88086ad6772720bab44e82899e2714707163c952a4fe6645eca7032eea52cc3a41",
+      "role": "customer",
+      "createdAt": "2026-12-28T10:26:10.031Z"
+    },
+    {
+      "id": 3,
+      "name": "viral",
+      "email": "v1@gmail.com",
+      "password": "b712ab350a7e8c6dd5977f9f4b360890:1680451c8075b4355640be03423d412ef0c98352728e1e5f20c28a6779ee37cf3e18acb8f7590e76725e69d4628ab6d706467315f4f89ab5d5143d30064ef6ea",
+      "role": "customer",
+      "createdAt": "2026-12-28T10:35:24.494Z"
+    }
+  ],
+  "websites": [
+    {
+      "id": 1,
+      "userId": 2,
+      "name": "My Site",
+      "slug": "my-site",
+      "status": "draft",
+      "createdAt": "2026-12-28T10:26:16.862Z"
+    }
+  ],
+  "pages": [
+    {
+      "id": 1,
+      "websiteId": 1,
+      "title": "Home",
+      "slug": "home",
+      "status": "published",
+      "isHomepage": true,
+      "layout": {
+        "elements": [
+          {
+            "id": 1,
+            "children": [],
+            "styles": {
+              "color": "#111",
+              "marginBottom": "20px",
+              "fontWeight": "700",
+              "fontSize": "32px"
+            },
+            "type": "heading",
+            "tag": "h1",
+            "props": {
+              "text": "Welcome to My Site"
+            }
+          },
+          {
+            "id": 2,
+            "children": [],
+            "styles": {
+              "color": "#fff",
+              "background": "#2563eb",
+              "borderRadius": "4px",
+              "padding": "10px 20px"
+            },
+            "type": "button",
+            "tag": "a",
+            "props": {
+              "text": "Get Started",
+              "link": "#"
+            }
+          }
+        ]
+      },
+      "header": null,
+      "footer": null,
+      "globalStyles": {},
+      "createdAt": "2026-12-28T10:26:24.138Z",
+      "updatedAt": "2026-12-28T10:26:46.974Z"
+    }
+  ],
+  "media": [],
+  "templates": [],
+  "services": []
+}

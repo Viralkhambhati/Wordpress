@@ -1,0 +1,23 @@
+require('dotenv').config();
+const express = require('express');
+const cors = require('cors');
+const path = require('path');
+
+const app = express();
+const PORT = process.env.PORT || 5000;
+
+app.use(cors({ origin: 'http://localhost:3000', credentials: true }));
+app.use(express.json());
+app.use(express.urlencoded({ extended: true }));
+app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
+
+app.use('/api/auth', require('./routes/auth'));
+app.use('/api/websites', require('./routes/websites'));
+app.use('/api/pages', require('./routes/pages'));
+app.use('/api/media', require('./routes/media'));
+app.use('/api/admin', require('./routes/admin'));
+app.use('/api/public', require('./routes/public'));
+
+app.get('/api/health', (_req, res) => res.json({ ok: true }));
+
+app.listen(PORT, () => console.log(`CMS backend running on http://localhost:${PORT}`));
