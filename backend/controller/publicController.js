@@ -11,45 +11,53 @@ function resolveLayout(row, inline) {
   return null;
 }
 
-function build(website, page) {
+async function build(website, page) {
   const header = page.hideHeader
     ? null
     : (page.headerId
-      ? headers.findById(page.headerId)
-      : resolveLayout(null, page.header) || headers.findDefault(website.id));
+      ? await headers.findById(page.headerId)
+      : resolveLayout(null, page.header) || await headers.findDefault(website.id));
   const footer = page.hideFooter
     ? null
     : (page.footerId
-      ? footers.findById(page.footerId)
-      : resolveLayout(null, page.footer) || footers.findDefault(website.id));
+      ? await footers.findById(page.footerId)
+      : resolveLayout(null, page.footer) || await footers.findDefault(website.id));
 
   let menu = null;
   if (header) {
-    const navEl = (header.elements || []).find((e) => e.type === 'nav' && e.props?.menuId);
-    if (navEl) menu = nav.findMenuById(navEl.props.menuId);
+    const h = header.toJSON();
+    const navEl = (h.elements || []).find((e) => e.type === 'nav' && e.props?.menuId);
+    if (navEl) menu = await nav.findMenuById(navEl.props.menuId);
   }
-  menu = menu || nav.findDefault(website.id);
+  menu = menu || await nav.findDefault(website.id);
 
-  const navigation = menu
-    ? nav.itemsByMenu(menu.id)
-        .filter((it) => {
-          if (!it.pageId) return true;
-          const p = findPage(it.pageId);
-          return p && p.status === 'published';
-        })
-        .map((it) => ({ ...it, url: it.pageId ? `/${findPage(it.pageId).slug}` : it.url }))
-    : [];
+  let navigation = [];
+  if (menu) {
+    const m = menu.toJSON();
+    const items = await nav.itemsByMenu(m.id);
+    navigation = [];
+    for (const it of items) {
+      const p = it.pageId ? await findPage(it.pageId) : null;
+      if (!p || p.status !== 'published') {
+        if (!it.pageId) navigation.push(it.toJSON());
+        continue;
+      }
+      navigation.push({ ...it.toJSON(), url: `/${p.slug}` });
+    }
+  }
 
+  const w = website.toJSON();
+  const pg = page.toJSON();
   return {
-    website,
-    page,
+    website: w,
+    page: pg,
     settings: {
-      name: website.name,
-      logo: website.logo || null,
-      favicon: website.favicon || null,
-      description: website.description || '',
-      url: website.url || '',
-      globalStyles: website.globalStyles || {},
+      name: w.name,
+      logo: w.logo || null,
+      favicon: w.favicon || null,
+      description: w.description || '',
+      url: w.url || '',
+      globalStyles: w.globalStyles || {},
     },
     header: header ? { elements: header.elements || [], responsive: header.responsive || {} } : null,
     footer: footer ? { elements: footer.elements || [], responsive: footer.responsive || {} } : null,
@@ -57,20 +65,20 @@ function build(website, page) {
   };
 }
 
-function previewHome(req, res) {
-  const website = findWebsiteById(req.params.websiteId);
+async function previewHome(req, res) {
+  const website = await findWebsiteById(req.params.websiteId);
   if (!website) return res.status(404).json({ error: 'Website not found' });
-  const page = getHomepage(website.id);
+  const page = await getHomepage(website.id);
   if (!page) return res.status(404).json({ error: 'No homepage found' });
-  res.json(build(website, page));
+  res.json(await build(website, page));
 }
 
-function previewSlug(req, res) {
-  const website = findWebsiteById(req.params.websiteId);
+async function previewSlug(req, res) {
+  const website = await findWebsiteById(req.params.websiteId);
   if (!website) return res.status(404).json({ error: 'Website not found' });
-  const page = findByWebsiteAndSlug(website.id, req.params.slug);
+  const page = await findByWebsiteAndSlug(website.id, req.params.slug);
   if (!page) return res.status(404).json({ error: 'Page not found' });
-  res.json(build(website, page));
+  res.json(await build(website, page));
 }
 
 module.exports = { previewHome, previewSlug };

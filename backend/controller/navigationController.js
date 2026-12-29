@@ -1,30 +1,32 @@
 const { findById: findPage } = require('../models/Page');
 const nav = require('../models/Navigation');
 
-function pageUrl(pageId) {
-  const p = pageId ? findPage(pageId) : null;
+async function pageUrl(pageId) {
+  const p = pageId ? await findPage(pageId) : null;
   return p ? `/${p.slug}` : '';
 }
 
-function withItems(menu) {
+async function withItems(menu) {
+  const m = menu.toJSON();
+  const items = await nav.itemsByMenu(m.id);
   return {
-    ...menu,
-    items: nav.itemsByMenu(menu.id).map((it) => {
-      const p = it.pageId ? findPage(it.pageId) : null;
+    ...m,
+    items: await Promise.all(items.map(async (it) => {
+      const p = it.pageId ? await findPage(it.pageId) : null;
       return {
-        ...it,
+        ...it.toJSON(),
         url: it.pageId ? (p ? `/${p.slug}` : '') : it.url,
         page: p ? { id: p.id, title: p.title, slug: p.slug, status: p.status } : null,
       };
-    }),
+    })),
   };
 }
 
-function normalizeItem(it, fallbackOrder = 0) {
-  const p = it.pageId ? findPage(it.pageId) : null;
+async function normalizeItem(it, fallbackOrder = 0) {
+  const p = it.pageId ? await findPage(it.pageId) : null;
   return {
     label: it.label || (p ? p.title : ''),
-    url: it.pageId ? pageUrl(it.pageId) : it.url || '',
+    url: it.pageId ? await pageUrl(it.pageId) : it.url || '',
     pageId: it.pageId || null,
     parentId: it.parentId || null,
     target: it.target || '_self',
@@ -32,73 +34,74 @@ function normalizeItem(it, fallbackOrder = 0) {
   };
 }
 
-function list(req, res) {
-  res.json(nav.findByWebsite(req.website.id).map(withItems));
+async function list(req, res) {
+  const menus = await nav.findByWebsite(req.website.id);
+  res.json(await Promise.all(menus.map(withItems)));
 }
 
-function create(req, res) {
+async function create(req, res) {
   const { name = 'Menu', location = 'header', items = [] } = req.body || {};
-  const existing = nav.findByWebsite(req.website.id);
-  const menu = nav.createMenu({
+  const existing = await nav.findByWebsite(req.website.id);
+  const menu = await nav.createMenu({
     websiteId: req.website.id,
     name,
     location,
     isDefault: existing.length === 0,
   });
-  if (items.length) nav.replaceItems(menu.id, items.map((it, i) => normalizeItem(it, i)));
-  if (existing.length === 0) nav.setDefault(req.website.id, menu.id);
-  res.status(201).json(withItems(menu));
+  if (items.length) await nav.replaceItems(menu.id, items.map((it, i) => normalizeItem(it, i)));
+  if (existing.length === 0) await nav.setDefault(req.website.id, menu.id);
+  res.status(201).json(await withItems(menu));
 }
 
-function get(req, res) {
-  res.json(withItems(req.menu));
+async function get(req, res) {
+  res.json(await withItems(req.menu));
 }
 
-function update(req, res) {
+async function update(req, res) {
   const { name, location, isDefault } = req.body || {};
   const data = {};
   if (name !== undefined) data.name = name;
   if (location !== undefined) data.location = location;
   if (isDefault !== undefined) data.isDefault = !!isDefault;
-  const updated = nav.updateMenu(req.menu.id, data);
-  if (isDefault) nav.setDefault(req.website.id, req.menu.id);
-  res.json(withItems(updated));
+  await nav.updateMenu(req.menu.id, data);
+  if (isDefault) await nav.setDefault(req.website.id, req.menu.id);
+  res.json(await withItems(req.menu));
 }
 
-function setDefault(req, res) {
-  nav.setDefault(req.website.id, req.menu.id);
-  res.json(withItems(req.menu));
+async function setDefault(req, res) {
+  await nav.setDefault(req.website.id, req.menu.id);
+  res.json(await withItems(req.menu));
 }
 
-function remove(req, res) {
-  nav.removeMenu(req.menu.id);
+async function remove(req, res) {
+  await nav.removeMenu(req.menu.id);
   res.json({ ok: true });
 }
 
-function replaceItems(req, res) {
+async function replaceItems(req, res) {
   const items = Array.isArray(req.body?.items) ? req.body.items : [];
-  nav.replaceItems(req.menu.id, items.map((it, i) => normalizeItem(it, i)));
-  res.json(withItems(nav.findMenuById(req.menu.id)));
+  await nav.replaceItems(req.menu.id, items.map((it, i) => normalizeItem(it, i)));
+  res.json(await withItems(await nav.findMenuById(req.menu.id)));
 }
 
-function addItem(req, res) {
-  const items = nav.itemsByMenu(req.menu.id);
+async function addItem(req, res) {
+  const items = await nav.itemsByMenu(req.menu.id);
   const order = items.length ? items[items.length - 1].order + 1 : 0;
-  nav.createItem({ menuId: req.menu.id, ...normalizeItem(req.body || {}, order) });
-  res.status(201).json(withItems(nav.findMenuById(req.menu.id)));
+  await nav.createItem({ menuId: req.menu.id, ...await normalizeItem(req.body || {}, order) });
+  res.status(201).json(await withItems(await nav.findMenuById(req.menu.id)));
 }
 
-function updateItem(req, res) {
-  const item = nav.findItemById(req.params.itemId);
+async function updateItem(req, res) {
+  const item = await nav.findItemById(req.params.itemId);
   if (!item || item.menuId !== req.menu.id) return res.status(404).json({ error: 'Item not found' });
-  nav.updateItem(item.id, normalizeItem({ ...item, ...req.body }, item.order));
-  res.json(withItems(nav.findMenuById(req.menu.id)));
+  await nav.updateItem(item.id, await normalizeItem({ ...item.toJSON(), ...req.body }, item.order));
+  res.json(await withItems(await nav.findMenuById(req.menu.id)));
 }
 
-function removeItem(req, res) {
-  const item = nav.findItemById(req.params.itemId);
+async function removeItem(req, res) {
+  const item = await nav.findItemById(req.params.itemId);
   if (!item || item.menuId !== req.menu.id) return res.status(404).json({ error: 'Item not found' });
-  nav.removeItem(item.id);
+  await nav.removeItem(item.id);
   res.json({ ok: true });
 }
 

@@ -4,55 +4,56 @@ const pages = require('../models/Page');
 const media = require('../models/Media');
 const adminModels = require('../models/Admin');
 
-function stats(req, res) {
-  res.json({
-    users: users.findAll().length,
-    websites: websites.findAll().length,
-    pages: pages.findAll().length,
-    media: media.findAll().length,
-  });
+async function stats(req, res) {
+  const [u, w, p, m] = await Promise.all([users.findAll(), websites.findAll(), pages.findAll(), media.findAll()]);
+  res.json({ users: u.filter((x) => x.role !== 'admin').length, websites: w.length, pages: p.length, media: m.length });
 }
 
-function listUsers(req, res) {
-  res.json(users.findAll().map(({ password, ...u }) => u));
+async function listUsers(req, res) {
+  const us = await users.findAll();
+  res.json(us.map((u) => { const { password, ...rest } = u.toJSON(); return rest; }));
 }
 
-function removeUser(req, res) {
-  users.remove(req.params.id);
+async function removeUser(req, res) {
+  await users.remove(req.params.id);
   res.json({ ok: true });
 }
 
-function listServices(req, res) {
-  res.json(adminModels.findAllServices());
+async function listServices(req, res) {
+  res.json((await adminModels.findAllServices()).map((s) => s.toJSON()));
 }
 
-function createService(req, res) {
-  res.status(201).json(adminModels.createService(req.body || {}));
+async function createService(req, res) {
+  const s = await adminModels.createService(req.body || {});
+  res.status(201).json(s.toJSON());
 }
 
-function updateService(req, res) {
-  res.json(adminModels.updateService(req.params.id, req.body || {}));
+async function updateService(req, res) {
+  const s = await adminModels.updateService(req.params.id, req.body || {});
+  res.json(s ? s.toJSON() : s);
 }
 
-function removeService(req, res) {
-  adminModels.removeService(req.params.id);
+async function removeService(req, res) {
+  await adminModels.removeService(req.params.id);
   res.json({ ok: true });
 }
 
-function listTemplates(req, res) {
-  res.json(adminModels.findAllTemplates());
+async function listTemplates(req, res) {
+  res.json((await adminModels.findAllTemplates()).map((t) => t.toJSON()));
 }
 
-function createTemplate(req, res) {
-  res.status(201).json(adminModels.createTemplate(req.body || {}));
+async function createTemplate(req, res) {
+  const t = await adminModels.createTemplate(req.body || {});
+  res.status(201).json(t.toJSON());
 }
 
-function updateTemplate(req, res) {
-  res.json(adminModels.updateTemplate(req.params.id, req.body || {}));
+async function updateTemplate(req, res) {
+  const t = await adminModels.updateTemplate(req.params.id, req.body || {});
+  res.json(t ? t.toJSON() : t);
 }
 
-function removeTemplate(req, res) {
-  adminModels.removeTemplate(req.params.id);
+async function removeTemplate(req, res) {
+  await adminModels.removeTemplate(req.params.id);
   res.json({ ok: true });
 }
 

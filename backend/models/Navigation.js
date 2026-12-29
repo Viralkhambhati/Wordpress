@@ -1,33 +1,77 @@
-const db = require('../config/db');
+const { Sequelize, DataTypes } = require('sequelize');
+const sequelize = require('../config/pg');
 
-const menus = db.table('nav_menus');
-const items = db.table('nav_items');
+const NavMenu = sequelize.define('nav_menus', {
+  id: { 
+    type: DataTypes.UUID, 
+    primaryKey: true, 
+    defaultValue: DataTypes.UUIDV4 
+  },
+  websiteId: DataTypes.UUID,
+  name: DataTypes.STRING,
+  location: DataTypes.STRING,
+  isDefault: { 
+    type: DataTypes.BOOLEAN, 
+    defaultValue: false },
+}, { 
+  timestamps: true, 
+  underscored: false 
+});
 
-function createMenu(data) { return menus.create(data); }
-function findMenuById(id) { return menus.findById(id); }
-function findByWebsite(websiteId) { return menus.find({ websiteId }); }
-function findDefault(websiteId) { return menus.findOne({ websiteId, isDefault: true }) || menus.find({ websiteId })[0] || null; }
-function updateMenu(id, data) { return menus.update(id, data); }
-function removeMenu(id) {
-  items.find({ menuId: id }).forEach((i) => items.delete(i.id));
-  return menus.delete(id);
+const NavItem = sequelize.define('nav_items', {
+  id: { 
+    type: DataTypes.UUID, 
+    primaryKey: true, 
+    defaultValue: DataTypes.UUIDV4 
+  },
+  menuId: DataTypes.UUID,
+  label: DataTypes.STRING,
+  url: DataTypes.STRING,
+  pageId: DataTypes.UUID,
+  parentId: DataTypes.UUID,
+  target: { 
+    type: DataTypes.STRING, 
+    defaultValue: '_self' 
+  },
+  order: { 
+    type: DataTypes.INTEGER, 
+    defaultValue: 0 
+  },
+}, { 
+  timestamps: true, 
+  underscored: false 
+});
+
+async function createMenu(data) { return NavMenu.create(data); }
+async function findMenuById(id) { return NavMenu.findByPk(id); }
+async function findByWebsite(websiteId) { return NavMenu.findAll({ where: { websiteId } }); }
+async function findDefault(websiteId) {
+  const m = await NavMenu.findOne({ where: { websiteId, isDefault: true } });
+  if (m) return m;
+  const ms = await NavMenu.findAll({ where: { websiteId } });
+  return ms[0] || null;
 }
-function setDefault(websiteId, menuId) {
-  menus.find({ websiteId }).forEach((m) => menus.update(m.id, { isDefault: m.id == menuId }));
-  if (menuId) menus.update(menuId, { isDefault: true });
+async function updateMenu(id, data) { return NavMenu.update(data, { where: { id } }); }
+async function removeMenu(id) {
+  await NavItem.destroy({ where: { menuId: id } });
+  return NavMenu.destroy({ where: { id } });
+}
+async function setDefault(websiteId, menuId) {
+  await NavMenu.update({ isDefault: false }, { where: { websiteId } });
+  if (menuId) return NavMenu.update({ isDefault: true }, { where: { id: menuId } });
 }
 
-function itemsByMenu(menuId) {
-  return items.find({ menuId }).sort((a, b) => (a.order || 0) - (b.order || 0));
+async function itemsByMenu(menuId) {
+  return NavItem.findAll({ where: { menuId }, order: [['order', 'ASC']] });
 }
-function findItemById(id) { return items.findById(id); }
-function createItem(data) { return items.create(data); }
-function updateItem(id, data) { return items.update(id, data); }
-function removeItem(id) { return items.delete(id); }
-function removeItemsByMenu(menuId) { items.find({ menuId }).forEach((i) => items.delete(i.id)); }
-function replaceItems(menuId, list) {
-  removeItemsByMenu(menuId);
-  return (list || []).map((it, i) => items.create({
+async function findItemById(id) { return NavItem.findByPk(id); }
+async function createItem(data) { return NavItem.create(data); }
+async function updateItem(id, data) { return NavItem.update(data, { where: { id } }); }
+async function removeItem(id) { return NavItem.destroy({ where: { id } }); }
+async function removeItemsByMenu(menuId) { return NavItem.destroy({ where: { menuId } }); }
+async function replaceItems(menuId, list) {
+  await removeItemsByMenu(menuId);
+  return (list || []).map((it, i) => NavItem.create({
     menuId,
     label: it.label || '',
     url: it.url || '',
@@ -37,8 +81,8 @@ function replaceItems(menuId, list) {
     order: it.order !== undefined ? it.order : i,
   }));
 }
-function findByPageId(pageId) { return items.find({ pageId }); }
-function findAllItems() { return items.findAll(); }
+async function findByPageId(pageId) { return NavItem.findAll({ where: { pageId } }); }
+async function findAllItems() { return NavItem.findAll(); }
 
 module.exports = {
   createMenu, findMenuById, findByWebsite, findDefault, updateMenu, removeMenu, setDefault,

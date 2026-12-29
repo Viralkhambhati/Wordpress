@@ -9,22 +9,32 @@ function normalize(body) {
 
 function handlers(model) {
   return {
-    list: (req, res) => res.json(model.findByWebsite(req.website.id)),
-    create: (req, res) => res.status(201).json(model.create({ websiteId: req.website.id, isDefault: false, ...normalize(req.body) })),
-    update: (req, res) => res.json(model.update(req.row.id, normalize(req.body))),
-    remove: (req, res) => {
-      model.remove(req.row.id);
+    list: async (req, res) => {
+      const rows = await model.findByWebsite(req.website.id);
+      res.json(rows.map((r) => r.toJSON()));
+    },
+    create: async (req, res) => {
+      const row = await model.create({ websiteId: req.website.id, isDefault: false, ...normalize(req.body) });
+      res.status(201).json(row.toJSON());
+    },
+    update: async (req, res) => {
+      await model.update(req.row.id, normalize(req.body));
+      res.json((await model.findById(req.row.id)).toJSON());
+    },
+    remove: async (req, res) => {
+      await model.remove(req.row.id);
       res.json({ ok: true });
     },
-    setDefault: (req, res) => {
-      model.setDefault(req.website.id, req.row.id);
-      res.json(model.findById(req.row.id));
+    setDefault: async (req, res) => {
+      await model.setDefault(req.website.id, req.row.id);
+      res.json((await model.findById(req.row.id)).toJSON());
     },
   };
 }
 
-function listAll(req, res) {
-  res.json({ headers: headers.findByWebsite(req.website.id), footers: footers.findByWebsite(req.website.id) });
+async function listAll(req, res) {
+  const [h, f] = await Promise.all([headers.findByWebsite(req.website.id), footers.findByWebsite(req.website.id)]);
+  res.json({ headers: h.map((r) => r.toJSON()), footers: f.map((r) => r.toJSON()) });
 }
 
 module.exports = {

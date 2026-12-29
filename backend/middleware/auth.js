@@ -9,12 +9,12 @@ function extractToken(req) {
   return match ? decodeURIComponent(match[1]) : null;
 }
 
-function authenticate(req, res, next) {
+async function authenticate(req, res, next) {
   const token = extractToken(req);
   if (!token) return res.status(401).json({ error: 'Authentication required' });
   const payload = verifyToken(token);
   if (!payload) return res.status(401).json({ error: 'Invalid or expired token' });
-  const user = findById(payload.userId);
+  const user = await findById(payload.userId);
   if (!user) return res.status(401).json({ error: 'User not found' });
   req.user = { id: user.id, email: user.email, name: user.name, role: user.role };
   next();

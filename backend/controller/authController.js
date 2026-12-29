@@ -7,18 +7,18 @@ const COOKIE_OPTIONS = {
   path: '/',
 };
 
-function register(req, res) {
+async function register(req, res) {
   try {
     const { name, email, password } = req.body || {};
 
     if (!email || !password) {
       return res.status(400).json({ error: 'Email and password required' });
     }
-    if (findByEmail(email)) {
+    if (await findByEmail(email)) {
       return res.status(409).json({ error: 'Email already registered' });
     }
 
-    const user = createUser({ name: name || '', email, password: hashPassword(password), role: 'customer' });
+    const user = await createUser({ name: name || '', email, password: hashPassword(password), role: 'customer' });
     const token = signToken({ userId: user.id, role: user.role });
 
     res.cookie('token', token, COOKIE_OPTIONS);
@@ -29,11 +29,11 @@ function register(req, res) {
   }
 }
 
-function login(req, res) {
+async function login(req, res) {
   try {
     const { email, password } = req.body || {};
 
-    const user = findByEmail(email);
+    const user = await findByEmail(email);
 
     if (!user || !verifyPassword(password, user.password)) {
       return res.status(401).json({ error: 'Invalid credentials' });

@@ -12,7 +12,7 @@ function settingsOf(w) {
   };
 }
 
-function create(req, res) {
+async function create(req, res) {
   try {
     const { name } = req.body || {};
     if (!name) {
@@ -20,26 +20,26 @@ function create(req, res) {
     }
     let slug = slugify(name);
     let n = 2;
-    while (findBySlug(slug)) slug = `${slugify(name)}-${n++}`;
-    const website = createWebsite({
+    while (await findBySlug(slug)) slug = `${slugify(name)}-${n++}`;
+    const website = await createWebsite({
       userId: req.user.id,
       name,
       slug,
       status: 'draft',
       globalStyles: {},
     });
-    res.status(201).json(website);
+    res.status(201).json(website.toJSON());
   } catch (e) {
     res.status(500).json({ error: e.message });
   }
 }
 
-function list(req, res) {
-  res.json(findByUser(req.user.id));
+async function list(req, res) {
+  res.json((await findByUser(req.user.id)).map((w) => w.toJSON()));
 }
 
-function stats(req, res) {
-  const list = findByUser(req.user.id);
+async function stats(req, res) {
+  const list = await findByUser(req.user.id);
   res.json({
     total: list.length,
     draft: list.filter((w) => w.status === 'draft').length,
@@ -47,18 +47,19 @@ function stats(req, res) {
   });
 }
 
-function get(req, res) {
-  res.json(req.website);
+async function get(req, res) {
+  res.json(req.website.toJSON());
 }
 
-function update(req, res) {
+async function update(req, res) {
   try {
     const { name, slug, status, description, url, logo, favicon, globalStyles } = req.body || {};
     const data = {};
     if (name !== undefined) data.name = name;
     if (slug !== undefined) {
       const next = slugify(slug);
-      if (findBySlug(next) && String(findBySlug(next).id) !== String(req.website.id)) return res.status(409).json({ error: 'This website slug is already in use' });
+      const existing = await findBySlug(next);
+      if (existing && String(existing.id) !== String(req.website.id)) return res.status(409).json({ error: 'This website slug is already in use' });
       data.slug = next;
     }
     if (status !== undefined) data.status = status;
@@ -67,29 +68,29 @@ function update(req, res) {
     if (logo !== undefined) data.logo = logo;
     if (favicon !== undefined) data.favicon = favicon;
     if (globalStyles !== undefined) data.globalStyles = globalStyles;
-    res.json(updateWebsite(req.website.id, data));
+    res.json((await updateWebsite(req.website.id, data)).toJSON());
   } catch (e) {
     res.status(500).json({ error: e.message });
   }
 }
 
-function remove(req, res) {
-  removeWebsite(req.website.id);
+async function remove(req, res) {
+  await removeWebsite(req.website.id);
   res.json({ ok: true });
 }
 
-function settings(req, res) {
-  res.json(settingsOf(req.website));
+async function settings(req, res) {
+  res.json(settingsOf(req.website.toJSON()));
 }
 
-function updateSettings(req, res) {
+async function updateSettings(req, res) {
   try {
     const { name, slug, description, url, logo, favicon, globalStyles } = req.body || {};
     const data = {};
     if (name !== undefined) data.name = name;
     if (slug !== undefined) {
       const next = slugify(slug);
-      const existing = findBySlug(next);
+      const existing = await findBySlug(next);
       if (existing && String(existing.id) !== String(req.website.id)) return res.status(409).json({ error: 'This website slug is already in use' });
       data.slug = next;
     }
@@ -98,39 +99,40 @@ function updateSettings(req, res) {
     if (logo !== undefined) data.logo = logo;
     if (favicon !== undefined) data.favicon = favicon;
     if (globalStyles !== undefined) data.globalStyles = globalStyles;
-    res.json(settingsOf(updateWebsite(req.website.id, data)));
+    res.json(settingsOf((await updateWebsite(req.website.id, data)).toJSON()));
   } catch (e) {
     res.status(500).json({ error: e.message });
   }
 }
 
-function globalStyles(req, res) {
+async function globalStyles(req, res) {
   res.json(req.website.globalStyles || {});
 }
 
-function updateGlobalStyles(req, res) {
-  res.json({ globalStyles: updateWebsite(req.website.id, { globalStyles: req.body?.globalStyles || {} }).globalStyles });
+async function updateGlobalStyles(req, res) {
+  const updated = await updateWebsite(req.website.id, { globalStyles: req.body?.globalStyles || {} });
+  res.json({ globalStyles: updated.globalStyles });
 }
 
-function uploadLogo(req, res) {
+async function uploadLogo(req, res) {
   try {
     if (!req.file) return res.status(400).json({ error: 'No image uploaded' });
-    res.json(settingsOf(updateWebsite(req.website.id, { logo: `/uploads/${req.file.filename}` })));
+    const updated = await updateWebsite(req.website.id, { logo: `/uploads/${req.file.filename}` });
+    res.json(settingsOf(updated.toJSON()));
   } catch (e) {
     res.status(500).json({ error: e.message });
   }
 }
 
-function uploadFavicon(req, res) {
+async function uploadFavicon(req, res) {
   try {
     if (!req.file) return res.status(400).json({ error: 'No image uploaded' });
-    res.json(settingsOf(updateWebsite(req.website.id, { favicon: `/uploads/${req.file.filename}` })));
+    const updated = await updateWebsite(req.website.id, { favicon: `/uploads/${req.file.filename}` });
+    res.json(settingsOf(updated.toJSON()));
   } catch (e) {
     res.status(500).json({ error: e.message });
   }
 }
 
-module.exports = {
-  create, list, stats, get, update, remove, settings, updateSettings,
-  globalStyles, updateGlobalStyles, uploadLogo, uploadFavicon,
-};
+module.exports = { create, list, stats, get, update, remove, settings, updateSettings,
+  globalStyles, updateGlobalStyles, uploadLogo, uploadFavicon };
