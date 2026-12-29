@@ -74,14 +74,15 @@ function upload(req, res) {
 
 function list(req, res) {
   const { websiteId, userId } = req.query;
+  const me = req.user.role === 'admin' ? (userId || req.user.id) : req.user.id;
+  const mine = findAll().filter((m) => String(m.userId) === String(me));
   if (websiteId) {
     const website = loadOwnedWebsite(req, res, websiteId);
     if (!website) return;
-    return res.json(findAll().filter((m) => String(m.websiteId) === String(websiteId)));
+    return res.json(mine.filter((m) => String(m.websiteId) === String(websiteId)));
   }
-  const id = userId || req.user.id;
-  if (req.user.role !== 'admin' && id !== req.user.id) return res.status(403).json({ error: 'Forbidden' });
-  res.json(findAll().filter((m) => m.userId === id));
+  if (req.user.role !== 'admin' && userId && String(userId) !== String(req.user.id)) return res.status(403).json({ error: 'Forbidden' });
+  res.json(mine);
 }
 
 function get(req, res) {

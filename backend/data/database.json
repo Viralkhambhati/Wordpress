@@ -10,22 +10,6 @@
       "updatedAt": "2026-12-29T05:50:41.635Z"
     },
     {
-      "id": 2,
-      "name": "Test User",
-      "email": "test@example.com",
-      "password": "ee12e6dab4f854614202482662a2c429:d5f94245d6ac451971bb75dc71ab49e4e74f2aa3820623dc68a6f73bfd710b88086ad6772720bab44e82899e2714707163c952a4fe6645eca7032eea52cc3a41",
-      "role": "customer",
-      "createdAt": "2026-12-28T10:26:10.031Z"
-    },
-    {
-      "id": 3,
-      "name": "viral",
-      "email": "v1@gmail.com",
-      "password": "b712ab350a7e8c6dd5977f9f4b360890:1680451c8075b4355640be03423d412ef0c98352728e1e5f20c28a6779ee37cf3e18acb8f7590e76725e69d4628ab6d706467315f4f89ab5d5143d30064ef6ea",
-      "role": "customer",
-      "createdAt": "2026-12-28T10:35:24.494Z"
-    },
-    {
       "id": 4,
       "name": "Viral",
       "email": "v2@gmail.com",
@@ -130,7 +114,23 @@
       "hideHeader": false,
       "hideFooter": false,
       "layout": {
-        "elements": []
+        "elements": [
+          {
+            "id": 1798528300057,
+            "type": "icon",
+            "props": {
+              "name": "star",
+              "size": "24px"
+            },
+            "styles": {
+              "fontSize": "24px",
+              "color": "#111",
+              "marginBottom": "16px"
+            },
+            "children": [],
+            "tag": "div"
+          }
+        ]
       },
       "header": {
         "elements": []
@@ -140,7 +140,7 @@
       },
       "globalStyles": {},
       "createdAt": "2026-12-29T07:05:51.342Z",
-      "updatedAt": "2026-12-29T07:07:33.165Z"
+      "updatedAt": "2026-12-29T07:11:45.104Z"
     }
   ],
   "media": [],
