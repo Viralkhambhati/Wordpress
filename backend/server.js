@@ -13,11 +13,15 @@ app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
 
 app.use('/api/auth', require('./routes/auth'));
 app.use('/api/websites', require('./routes/websites'));
+app.use('/api/websites', require('./routes/navigation'));
+app.use('/api/websites', require('./routes/layouts'));
 app.use('/api/pages', require('./routes/pages'));
 app.use('/api/media', require('./routes/media'));
 app.use('/api/admin', require('./routes/admin'));
 app.use('/api/public', require('./routes/public'));
 
-app.get('/api/health', (_req, res) => res.json({ ok: true }));
+app.get('/api/health', (res) => res.json({ ok: true }));
 
-app.listen(PORT, () => console.log(`backend running on http://localhost:${PORT}`));
+app.listen(PORT, () => 
+    console.log(`backend running on http://localhost:${PORT}`)
+);
