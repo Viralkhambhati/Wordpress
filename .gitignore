@@ -1,8 +1,19 @@
-# dependency directories
+backend/seed.js
+
+# Dependencies
 node_modules/
 **/node_modules/
 
-backend/seed.js
+**/node_modules/
+**/.next/
+
+# Next.js
+.next/
+**/.next/
+
+# Build
+build/
+**/build/
 
 # environment files
 .env
@@ -10,9 +21,9 @@ backend/seed.js
 .env.*.local
 
 # build outputs
-/.next/
+
 /out/
-/build/
+
 
 # database & uploads (runtime data)
 backend/data/database.json

@@ -1,0 +1,147 @@
+'use client';
+
+import { useEffect, useState } from 'react';
+
+const iconMap = { star: '★', heart: '♥', check: '✔', user: '👤', settings: '⚙', home: '🏠', phone: '📞', email: '✉', facebook: 'f', instagram: '◎', twitter: '𝕏' };
+
+function useDevice() {
+  const [device, setDevice] = useState('desktop');
+  useEffect(() => {
+    const mqSmall = window.matchMedia('(max-width: 768px)');
+    const mqMedium = window.matchMedia('(max-width: 1024px)');
+    const apply = () => setDevice(mqSmall.matches ? 'mobile' : mqMedium.matches ? 'tablet' : 'desktop');
+    apply();
+    mqSmall.addEventListener('change', apply);
+    mqMedium.addEventListener('change', apply);
+    return () => {
+      mqSmall.removeEventListener('change', apply);
+      mqMedium.removeEventListener('change', apply);
+    };
+  }, []);
+  return device;
+}
+
+function NavList({ items, navigation }) {
+  const all = navigation?.length ? navigation : items;
+  const childrenOf = (id) => all.filter((i) => i.parentId === id);
+  const render = (list) => list.map((item) => {
+    const kids = childrenOf(item.id);
+    return (
+      <li key={item.id} className="relative">
+        <a href={item.url || '#'} className="whitespace-nowrap px-3 py-2 text-sm text-gray-700 hover:text-indigo-700">{item.label || item.url}</a>
+        {kids.length > 0 && (
+          <ul className="absolute left-0 top-full hidden min-w-40 rounded-lg border border-gray-100 bg-white p-1 shadow-lg group-hover:block">
+            {render(kids)}
+          </ul>
+        )}
+      </li>
+    );
+  });
+  return <ul className="flex items-center gap-1">{render(all.filter((i) => !i.parentId))}</ul>;
+}
+
+function renderElement(el, navigation, settings) {
+  const { type, props = {}, styles = {}, children = [], tag = 'div' } = el;
+  const common = { className: 'cms-el', style: styles };
+  switch (type) {
+    case 'heading': return <tag {...common}>{props.text || 'Heading'}</tag>;
+    case 'text': return <tag {...common}>{props.text || 'Text'}</tag>;
+    case 'image': return props.src ? <img src={props.src} alt={props.alt || 'Image'} style={{ width: props.width || 'auto', display: 'block', borderRadius: styles.borderRadius || '4px', ...styles }} /> : <div style={{ width: props.width || '200px', height: '150px', border: '2px dashed #ccc', borderRadius: '4px', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#999', ...styles }}>No image</div>;
+    case 'button': return <a href={props.link || '#'} style={styles}>{props.text || 'Button'}</a>;
+    case 'icon': return <span style={{ fontSize: props.size || '24px', color: styles.color || '#111', ...styles }}>{iconMap[props.name] || props.name}</span>;
+    case 'logo': return <img src={props.src || settings.logo || '/placeholder.svg'} alt={props.alt || settings.name || 'Logo'} style={{ maxHeight: props.height || '48px', width: 'auto', ...styles }} />;
+    case 'nav': return <NavList items={props.items || []} navigation={navigation} />;
+    case 'video': return props.src ? <video src={props.src} controls style={{ width: props.width || '100%', borderRadius: styles.borderRadius || '4px', display: 'block', ...styles }} /> : <div style={{ width: '100%', height: '150px', border: '2px dashed #ccc', borderRadius: '4px', ...styles }} />;
+    case 'container': return <div {...common}>{children.map((c) => renderElement(c, navigation, settings))}</div>;
+    case 'columns': {
+      const cols = Number(props.cols) || 2;
+      return <div {...common}>{Array.from({ length: cols }).map((_, i) => <div key={i} style={{ flex: 1 }}>{children[i] || children[0]}</div>)}</div>;
+    }
+    case 'divider': return <hr style={styles} />;
+    case 'spacer': return <div style={styles} />;
+    case 'gallery': {
+      const imgs = props.images || [];
+      return <div style={{ display: 'flex', flexWrap: 'wrap', gap: '12px', ...styles }}>{imgs.map((src, i) => <img key={i} src={src} alt={`gallery ${i}`} style={{ width: `calc(100% / ${Number(props.cols) || 3} - 8px)`, borderRadius: '4px' }} />)}</div>;
+    }
+    case 'slider': return <div style={{ width: '100%', height: props.height || '300px', border: '1px solid #e5e7eb', borderRadius: '8px', overflow: 'hidden', background: '#f3f4f6', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#666', ...styles }}>Slider</div>;
+    case 'iconbox': return (
+      <div style={{ textAlign: 'center', padding: '20px', ...styles }}>
+        <span style={{ fontSize: '32px', display: 'block', marginBottom: '8px' }}>{iconMap[props.icon] || props.icon}</span>
+        <h4 style={{ margin: '0 0 8px 0' }}>{props.title || 'Title'}</h4>
+        <p style={{ margin: '0', color: '#666' }}>{props.text || 'Description'}</p>
+      </div>
+    );
+    case 'contactform': return (
+      <div style={{ maxWidth: '500px', ...styles }}>
+        <form style={{ display: 'flex', flexDirection: 'column', gap: '10px' }} onSubmit={(e) => e.preventDefault()}>
+          {(props.fields || []).map((f, i) => <div key={i}><label style={{ display: 'block', fontSize: '12px', fontWeight: '600', marginBottom: '4px' }}>{f}</label><input style={{ width: '100%', padding: '8px', border: '1px solid #ddd', borderRadius: '4px' }} /></div>)}
+          <button type="submit" style={{ padding: '8px 16px', background: '#2563eb', color: '#fff', border: 'none', borderRadius: '4px', cursor: 'pointer' }}>Send</button>
+        </form>
+      </div>
+    );
+    case 'socialicons': return (
+      <div style={{ display: 'flex', gap: '12px', ...styles }}>
+        {(props.links || []).map((l, i) => <a key={i} href={l.url || '#'} style={{ width: '36px', height: '36px', borderRadius: '50%', background: '#e5e7eb', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#333', textDecoration: 'none', fontSize: '18px' }}>{l.name || 'S'}</a>)}
+      </div>
+    );
+    default: return <div {...common}>{children.map((c) => renderElement(c, navigation, settings))}</div>;
+  }
+}
+
+export default function PublicSite({ data }) {
+  const device = useDevice();
+  const { website, page, settings, header, footer, navigation } = data || {};
+  if (!website || !page) return null;
+
+  const g = settings.globalStyles || {};
+  const body = g.body || {};
+  const heading = g.heading || {};
+  const button = g.button || {};
+
+  const pick = (layout) => (layout ? (layout.responsive?.[device] || layout.elements || []) : []);
+  const headerEls = pick(header);
+  const footerEls = pick(footer);
+
+  return (
+    <>
+      <style>{`
+        :root { --brand-primary: ${g.primary || '#4f46e5'}; --brand-secondary: ${g.secondary || '#6366f1'}; }
+        body { margin: 0; font-family: ${body.fontFamily || 'system-ui, -apple-system, Segoe UI, Roboto, sans-serif'}; color: ${g.text || '#111'}; background: ${g.background || '#fff'}; }
+        h1,h2,h3,h4,h5,h6 { font-family: ${heading.fontFamily || 'system-ui, sans-serif'}; font-size: ${heading.fontSize || 'inherit'}; font-weight: ${heading.fontWeight || '700'}; line-height: ${heading.lineHeight || '1.2'}; }
+        .cms-el { box-sizing: border-box; }
+        a { color: var(--brand-primary); text-decoration: none; }
+        .cms-btn { background: ${button.background || g.primary || '#4f46e5'}; color: ${button.color || '#fff'}; border-radius: ${button.borderRadius || '6px'}; padding: ${button.padding || '10px 20px'}; font-weight: ${button.fontWeight || '600'}; display: inline-block; text-decoration: none; }
+      `}</style>
+      <div style={{ fontFamily: body.fontFamily, color: g.text, background: g.background, minHeight: '100vh' }}>
+        {header ? (
+          <header style={{ background: header.elements?.[0]?.styles?.background || '#fff', borderBottom: '1px solid #e5e7eb', padding: '16px 24px' }}>
+            <div style={{ maxWidth: '1200px', margin: '0 auto', display: 'flex', alignItems: 'center', gap: '16px', flexWrap: 'wrap' }}>
+              {headerEls.map((el) => renderElement(el, navigation, settings))}
+            </div>
+          </header>
+        ) : (
+          <header style={{ background: '#fff', borderBottom: '1px solid #e5e7eb', padding: '16px 24px' }}>
+            <div style={{ maxWidth: '1200px', margin: '0 auto', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '16px', flexWrap: 'wrap' }}>
+              {settings.logo ? <img src={settings.logo} alt={settings.name} style={{ maxHeight: '44px', width: 'auto' }} /> : <strong style={{ fontSize: '20px' }}>{settings.name}</strong>}
+              <NavList items={navigation} navigation={navigation} />
+            </div>
+          </header>
+        )}
+
+        <main style={{ maxWidth: '1200px', margin: '0 auto', padding: '24px' }}>
+          {(page.layout?.elements || []).map((el) => renderElement(el, navigation, settings))}
+        </main>
+
+        {footer ? (
+          <footer style={{ background: footer.elements?.[0]?.styles?.background || '#f3f4f6', borderTop: '1px solid #e5e7eb', padding: '24px', color: '#555', marginTop: '40px' }}>
+            <div style={{ maxWidth: '1200px', margin: '0 auto' }}>{footerEls.map((el) => renderElement(el, navigation, settings))}</div>
+          </footer>
+        ) : (
+          <footer style={{ background: '#f3f4f6', borderTop: '1px solid #e5e7eb', padding: '24px', color: '#555', marginTop: '40px' }}>
+            <div style={{ maxWidth: '1200px', margin: '0 auto' }}>© {new Date().getFullYear()} {settings.name}</div>
+          </footer>
+        )}
+      </div>
+    </>
+  );
+}
