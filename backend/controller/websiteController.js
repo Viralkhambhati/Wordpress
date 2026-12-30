@@ -1,6 +1,10 @@
 const { create: createWebsite, findByUser, findBySlug, update: updateWebsite, remove: removeWebsite } = require('../models/Website');
 
-const slugify = (name) => String(name || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'site';
+const RESERVED = ['admin', 'builder', 'contact', 'dashboard', 'global-styles', 'header-footer', 'login', 'media', 'navigation', 'pages', 'preview', 'register', 'services', 'settings', 'uploads', 'website'];
+const slugify = (name) => {
+  const slug = String(name || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'site';
+  return RESERVED.includes(slug) ? `${slug}-site` : slug;
+};
 
 function settingsOf(w) {
   return {

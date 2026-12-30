@@ -1,5 +1,6 @@
 'use client';
 
+import PublishSite from '@/components/PublishSite';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { Suspense, useEffect, useState } from 'react';
@@ -103,7 +104,8 @@ export default function DashboardShell({ websiteId, children }) {
               {websites.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}
             </select>
           </div>
-          <main className="mx-auto max-w-6xl p-4 sm:p-6">{children}</main>
+          <main className="mx-auto max-w-6xl p-4 sm:p-6">{websiteId && <div className="mb-4 flex justify-end"><PublishSite websiteId={websiteId} /></div>}
+        {children}</main>
         </div>
       </div>
     </div>

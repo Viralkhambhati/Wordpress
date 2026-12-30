@@ -5,6 +5,7 @@ import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { useAuth } from '@/context/AuthContext';
 import { api } from '@/lib/api';
+import PublishSite from '@/components/PublishSite';
 import { themeCss } from '@/components/theme';
 import { EMPTY, SiteHeader, SiteFooter } from '@/components/Chrome';
 import Section, { KINDS, SIZES, createSection } from '@/components/Sections';
@@ -154,13 +155,13 @@ function Builder() {
           </div>
         </div>
         <div className="flex items-center gap-2">
+          {/* <PublishSite websiteId={websiteId} /> */}
           <Tabs items={Object.keys(WIDTHS)} value={device} onChange={setDevice} />
           <button type="button" className={btn} disabled={!hist.i} onClick={() => setHist((h) => ({ ...h, i: h.i - 1 }))}>↶</button>
           <button type="button" className={btn} disabled={hist.i === hist.list.length - 1} onClick={() => setHist((h) => ({ ...h, i: h.i + 1 }))}>↷</button>
           <a className={btn} href={`/preview/${websiteId}/${page.slug}`} target="_blank" rel="noreferrer" title="Shows the last saved version">Preview</a>
           <button type="button" className={btn} disabled={busy || !dirty} onClick={() => save()}>{busy ? 'Saving...' : 'Save'}</button>
-          <button type="button" className="rounded-lg bg-gray-900 px-4 py-1.5 text-sm text-white" disabled={busy} onClick={() => save('published')}>Publish</button>
-          {page.status === 'published' && <button type="button" className={btn} onClick={() => save('draft')}>Unpublish</button>}
+          <button type="button" className={page.status === 'published' ? 'rounded-lg bg-red-600 px-4 py-1.5 text-sm text-white hover:bg-red-700' : 'rounded-lg bg-indigo-600 px-4 py-1.5 text-sm text-white hover:bg-indigo-700'} disabled={busy} onClick={() => save(page.status === 'published' ? 'draft' : 'published')}>{page.status === 'published' ? 'Unpublish' : 'Publish'}</button>
         </div>
       </header>
 

@@ -6,8 +6,9 @@ export function link(url, websiteId) {
   if (!url) return '#';
   if (/^(https?:|mailto:|tel:|#)/i.test(url)) return url;
   if (url.startsWith('www.')) return `https://${url}`;
+  const root = String(websiteId).startsWith('/') ? websiteId : `/preview/${websiteId}`;
   const path = `/${url.replace(/^\/+/, '')}`.replace(/^\/(?=$|[?#])/, '');
-  return `/preview/${websiteId}${path}`;
+  return `${root}${path}`;
 }
 
 export const EMPTY = {
@@ -57,7 +58,7 @@ export function SiteHeader({ chrome, name, navigation = [], websiteId }) {
   );
 }
 
-export function SiteFooter({ chrome, name, websiteId }) {
+export function SiteFooter({ chrome, name, websiteId, base = websiteId }) {
   const { news: n, footer: f } = chrome;
   const [email, setEmail] = useState('');
   const [message, setMessage] = useState('');
@@ -91,7 +92,7 @@ export function SiteFooter({ chrome, name, websiteId }) {
           {f.country && <p>Registered in {f.country}</p>}
         </div>
       </div>
-      {chrome.menus?.footer?.length > 0 && <nav className="mx-auto mt-6 max-w-5xl"><Menu items={chrome.menus.footer} websiteId={websiteId} stack /></nav>}
+      {chrome.menus?.footer?.length > 0 && <nav className="mx-auto mt-6 max-w-5xl"><Menu items={chrome.menus.footer} websiteId={base} stack /></nav>}
       <div className="mx-auto mt-6 max-w-5xl border-t border-white/10 pt-4">
         <p>© {f.year} {name}. {f.copyright}</p>
         <p className="whitespace-pre-line text-gray-400">{f.legal}</p>

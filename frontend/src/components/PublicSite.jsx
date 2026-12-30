@@ -102,7 +102,7 @@ export default function PublicSite({ data }) {
   const { website, page, header, footer, navigation } = data || {};
   if (!website || !page) return null;
 
-  const settings = { ...data.settings, websiteId: website.id };
+  const settings = { ...data.settings, websiteId: data.base || website.id };
   const g = settings.globalStyles || {};
   const chrome = (g.chrome || g.menus) && { ...EMPTY, ...g.chrome, menus: g.menus };
 
@@ -119,7 +119,7 @@ export default function PublicSite({ data }) {
       <style>{themeCss(g)}</style>
       <div className="site" style={{ minHeight: '100vh' }}>
         {chrome ? (
-          !page.hideHeader && <SiteHeader chrome={chrome} name={settings.name} navigation={navigation} websiteId={website.id} />
+          !page.hideHeader && <SiteHeader chrome={chrome} name={settings.name} navigation={navigation} websiteId={settings.websiteId} />
         ) : header ? (
           <header style={{ background: header.elements?.[0]?.styles?.background || '#fff', borderBottom: '1px solid #e5e7eb', padding: '16px 24px' }}>
             <div style={{ maxWidth: '1200px', margin: '0 auto', display: 'flex', alignItems: 'center', gap: '16px', flexWrap: 'wrap' }}>
@@ -130,7 +130,7 @@ export default function PublicSite({ data }) {
           <header style={{ background: '#fff', borderBottom: '1px solid #e5e7eb', padding: '16px 24px' }}>
             <div style={{ maxWidth: '1200px', margin: '0 auto', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '16px', flexWrap: 'wrap' }}>
               {settings.logo ? <img src={settings.logo} alt={settings.name} style={{ maxHeight: '44px', width: 'auto' }} /> : <strong style={{ fontSize: '20px' }}>{settings.name}</strong>}
-              <NavList items={navigation} navigation={navigation} websiteId={website.id} />
+              <NavList items={navigation} navigation={navigation} websiteId={settings.websiteId} />
             </div>
           </header>
         )}
@@ -140,7 +140,7 @@ export default function PublicSite({ data }) {
         </main>
 
         {chrome ? (
-          !page.hideFooter && <SiteFooter chrome={chrome} name={settings.name} websiteId={website.id} />
+          !page.hideFooter && <SiteFooter chrome={chrome} name={settings.name} websiteId={website.id} base={settings.websiteId} />
         ) : footer ? (
           <footer style={{ background: footer.elements?.[0]?.styles?.background || '#f3f4f6', borderTop: '1px solid #e5e7eb', padding: '24px', color: '#555', marginTop: '40px' }}>
             <div style={{ maxWidth: '1200px', margin: '0 auto' }}>{footerEls.map((el) => renderElement(el, navigation, settings))}</div>
