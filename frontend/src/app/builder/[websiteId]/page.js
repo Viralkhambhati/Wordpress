@@ -8,7 +8,7 @@ import { api } from '@/lib/api';
 import PublishSite from '@/components/PublishSite';
 import { themeCss } from '@/components/theme';
 import { EMPTY, SiteHeader, SiteFooter } from '@/components/Chrome';
-import Section, { KINDS, SIZES, createSection, getSize, setSize } from '@/components/Sections';
+import Section, { KINDS, SIZES, createSection, getSize, setSize, boxStyle } from '@/components/Sections';
 
 const input = 'w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm text-gray-900';
 const btn = 'rounded-lg border border-gray-200 px-3 py-1.5 text-sm hover:bg-gray-50 disabled:opacity-40';
@@ -131,6 +131,8 @@ function Builder() {
     const container = findContainer(sections, s.id);
     dragRef.current = {
       mode: 'move',
+      startX: e.clientX,
+      startY: e.clientY,
       id: s.id,
       parentId: container?.parent?.id ?? null,
       list: container?.list ?? sections,
@@ -154,12 +156,13 @@ function Builder() {
       direction,
       startX: e.clientX,
       startY: e.clientY,
-      startWd: parseFloat(sz.width) || rect.width,
-      startHd: parseFloat(sz.height) || rect.height,
-      minW: parseFloat(s.design.minWidth) || 40,
-      maxW: s.design.maxWidth ? parseFloat(s.design.maxWidth) : Infinity,
-      minH: parseFloat(s.design.minHeight) || 40,
-      maxH: s.design.maxHeight ? parseFloat(s.design.maxHeight) : Infinity,
+      startWd: rect.width,
+      startHd: rect.height,
+      startML: Number(sz.marginLeft) || 0,
+      minW: parseFloat(sz.minWidth) || 40,
+      maxW: parseFloat(sz.maxWidth) || el.parentElement.getBoundingClientRect().width,
+      minH: parseFloat(sz.minHeight) || 40,
+      maxH: parseFloat(sz.maxHeight) || Infinity,
       aspect: !!s.design.aspect,
     };
     setDrag(dragRef.current);
@@ -177,7 +180,7 @@ function Builder() {
       if (d.mode === 'move') {
         const scope = d.parentId ? (document.querySelector(`[data-section-id="${d.parentId}"]`)?.closest('[data-section-id]') ?? document) : document;
         const els = d.list.map((s) => scope.querySelector?.(`[data-section-id="${s.id}"]`)).filter(Boolean);
-        let idx = d.index;
+        let idx = d.list.length;
         let dropY = null;
         for (let i = 0; i < els.length; i += 1) {
           if (d.list[i].id === d.id) continue;
@@ -185,7 +188,6 @@ function Builder() {
           if (e.clientY < r.top + r.height / 2) { idx = i; dropY = r.top; break; }
         }
         if (dropY == null && els.length) dropY = els[els.length - 1].getBoundingClientRect().bottom;
-        if (d.index < idx) idx -= 1;
         const canvas = canvasRef.current?.getBoundingClientRect();
         setDelta({
           dx, dy, dropIndex: idx,
@@ -201,10 +203,16 @@ function Builder() {
         if (dir.includes('w')) w -= dx;
         if (dir.includes('s')) h += dy;
         if (dir.includes('n')) h -= dy;
-        if (d.aspect && (dir.includes('e') || dir.includes('w')) && (dir.includes('s') || dir.includes('n'))) h = w / (d.startWd / d.startHd);
+        if (d.aspect) {
+          if (/[ew]/.test(dir)) h = w * (d.startHd / d.startWd);
+          else w = h * (d.startWd / d.startHd);
+        }
         w = Math.max(d.minW, Math.min(d.maxW, w));
         h = Math.max(d.minH, Math.min(d.maxH, h));
-        const patch = { width: `${Math.round(w)}px`, height: `${Math.round(h)}px` };
+        const patch = {};
+        if (/[ew]/.test(dir) || d.aspect) patch.width = `${Math.round(w)}px`;
+        if (/[ns]/.test(dir) || d.aspect) patch.height = `${Math.round(h)}px`;
+        if (dir.includes('w')) patch.marginLeft = Math.max(0, Math.round(d.startML + d.startWd - w));
         setDraft(edit(sections, d.id, (s) => ({ ...s, design: setSize(s.design, device, patch) })));
         setDelta({ dx, dy, dropIndex: null, dropY: null });
       }
@@ -216,14 +224,14 @@ function Builder() {
       const currentDraft = draftRef.current;
       if (d.mode === 'move') {
         let list = d.list;
-        const to = Math.max(0, Math.min(list.length - 1, currentDelta.dropIndex ?? d.index));
+        const to = currentDelta.dropIndex ?? d.index;
         if (to !== d.index) list = moveInList(list, d.id, to);
         const dx = currentDelta.dx || 0;
-        if (Math.abs(dx) > 2) list = edit(list, d.id, (s) => ({ ...s, design: { ...s.design, marginLeft: Math.round((Number(s.design.marginLeft || 0) + dx)) } }));
+        if (Math.abs(dx) > 8) list = edit(list, d.id, (s) => ({ ...s, design: setSize(s.design, device, { marginLeft: Math.max(0, Math.round(Number(getSize(s.design, device).marginLeft || 0) + dx)) }) }));
         const next = d.parentId ? edit(sections, d.parentId, (p) => ({ ...p, children: list })) : list;
-        setSections(next);
+        if (list !== d.list) setSections(next);
       } else if (currentDraft) {
-        setSections(currentDraft.sections);
+        setSections(currentDraft);
       }
       setDrag(null);
       setDraft(null);
@@ -265,7 +273,7 @@ function Builder() {
   const HANDLE = 'absolute z-30 flex items-center justify-center bg-blue-600 text-white shadow-md hover:bg-blue-700 select-none touch-none';
   const resizeHandles = (s) => {
     if (selected !== s.id || s.locked) return null;
-    const pos = 'w-3 h-3 -translate-x-1/2 -translate-y-1/2 rounded-sm';
+    const pos = 'rounded-sm';
     return (
       <>
         {[['n', 'left-1/2 -top-1.5 -translate-x-1/2 cursor-ns-resize', 'h-3 w-2'], ['s', 'left-1/2 -bottom-1.5 -translate-x-1/2 cursor-ns-resize', 'h-3 w-2'], ['w', '-left-1.5 top-1/2 -translate-y-1/2 cursor-ew-resize', 'w-3 h-2'], ['e', '-right-1.5 top-1/2 -translate-y-1/2 cursor-ew-resize', 'w-3 h-2'], ['nw', '-left-1.5 -top-1.5 cursor-nwse-resize', 'w-3 h-3'], ['ne', '-right-1.5 -top-1.5 cursor-nesw-resize', 'w-3 h-3'], ['sw', '-left-1.5 -bottom-1.5 cursor-nesw-resize', 'w-3 h-3'], ['se', '-right-1.5 -bottom-1.5 cursor-nwse-resize', 'w-3 h-3']].map(([dir, cls, dim]) => (
@@ -280,11 +288,13 @@ function Builder() {
     const sz = getSize(s.design, device);
     const applySize = (patch) => update(s.id, { design: setSize(s.design, device, patch) });
     return (
-      <div className="absolute -top-12 left-1/2 z-40 flex -translate-x-1/2 flex-wrap items-center gap-1 rounded-lg border border-blue-200 bg-white px-2 py-1.5 shadow-xl">
+      <div className="absolute bottom-full left-0 z-40 mb-2 flex w-max max-w-xl flex-wrap items-center gap-1 rounded-lg border border-blue-200 bg-white px-2 py-1.5 shadow-xl">
         <button type="button" title="Move" className="rounded px-2 py-1 text-xs hover:bg-blue-50" onPointerDown={(e) => startMove(e, s)}>↔ Move</button>
         <input className={`${input} w-20`} value={sz.width || ''} placeholder="Width" onChange={(e) => applySize({ width: e.target.value })} />
         <input className={`${input} w-20`} value={sz.height || ''} placeholder="Height" onChange={(e) => applySize({ height: e.target.value })} />
-        <button type="button" title="Reset size" className="rounded px-2 py-1 text-xs hover:bg-blue-50" onClick={() => applySize({ width: '', height: '' })}>Reset size</button>
+        {[['minWidth', 'Min W'], ['maxWidth', 'Max W'], ['minHeight', 'Min H'], ['maxHeight', 'Max H']].map(([k, label]) => <input key={k} className={`${input} w-20`} value={sz[k] || ''} placeholder={label} onChange={(e) => applySize({ [k]: e.target.value })} />)}
+        <label className="flex items-center gap-1 text-xs"><input type="checkbox" checked={!!s.design.aspect} onChange={(e) => update(s.id, { design: { ...s.design, aspect: e.target.checked } })} />Ratio</label>
+        <button type="button" title="Reset size" className="rounded px-2 py-1 text-xs hover:bg-blue-50" onClick={() => applySize({ width: '', height: '', marginLeft: 0 })}>Reset size</button>
         <button type="button" title={s.locked ? 'Unlock' : 'Lock'} onClick={() => update(s.id, { locked: !s.locked })} className={`rounded px-2 py-1 text-xs ${s.locked ? 'bg-amber-100 text-amber-800' : 'hover:bg-blue-50'}`}>{s.locked ? '🔓 Unlock' : '🔒 Lock'}</button>
         <button type="button" title="Duplicate" onClick={() => duplicate(s)} className="rounded px-2 py-1 text-xs hover:bg-blue-50">⧉ Duplicate</button>
         <button type="button" title="Delete" onClick={() => window.confirm('Delete this section?') && setSections(edit(sections, s.id, () => []))} className="rounded px-2 py-1 text-xs hover:bg-red-50 text-red-600">🗑 Delete</button>
@@ -297,7 +307,7 @@ function Builder() {
     return <div className="pointer-events-none absolute left-0 right-0 z-20 h-1 bg-blue-600" style={{ top: delta.dropY }} />;
   };
 
-  const d_list = draft?.sections || sections;
+  const d_list = draft || sections;
 
   async function save(status = page.status) {
     setBusy(true);
@@ -341,7 +351,8 @@ function Builder() {
     const selectedHere = selected === s.id;
     const dragging = drag?.id === s.id && drag.mode === 'move';
     const parentId = findContainer(sections, s.id)?.parent?.id ?? 'root';
-    const style = dragging ? { transform: `translate(${delta.dx}px, ${delta.dy}px)`, zIndex: 50, position: 'relative' } : undefined;
+    const live = flatten(d_list).find((x) => x.id === s.id) || s;
+    const style = { ...boxStyle(live.design, device), ...(dragging && { transform: `translate(${delta.dx}px, ${delta.dy}px)`, zIndex: 50 }) };
     return (
       <div key={s.id} data-section-id={s.id} data-parent-id={parentId} className={`relative ${selectedHere ? 'ring-2 ring-blue-500' : ''}`} style={style}
         onPointerEnter={() => setHoverId(s.id)} onPointerLeave={() => setHoverId((h) => (h === s.id ? null : h))}

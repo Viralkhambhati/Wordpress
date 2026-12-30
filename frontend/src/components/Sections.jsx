@@ -21,9 +21,16 @@ export const DEVICES = ['desktop', 'tablet', 'mobile'];
 // Per-breakpoint dimensions override the global width/height. Both the builder
 // canvas and the public renderer resolve through here so resizing is published.
 // NOTE: this is `dims`, not `size` — `size` is the font-size token.
-export const getSize = (d, screen) => {
+export const boxStyle = (d, screen) => {
+    const { width, marginLeft } = getSize(d, screen);
+    const w = /^\d+(\.\d+)?$/.test(width) ? `${width}px` : width;
+    return { width: w || undefined, maxWidth: '100%', marginLeft: marginLeft ? `min(${marginLeft}px, max(0px, 100% - ${w || '100%'}))` : undefined };
+};
+
+export const getSize = (d = {}, screen) => {
     const per = d.dims?.[screen] || {};
     return {
+        marginLeft: per.marginLeft ?? 0,
         width: per.width ?? d.width ?? '',
         height: per.height ?? d.height ?? '',
         minWidth: per.minWidth ?? d.minWidth ?? '',
@@ -84,8 +91,8 @@ const contentStyle = {
     const count = mobile ? 1 : Math.min(6, Math.max(1, Number(c.count) || 2));
     const style = {
         display: 'flex', gap: 16, flexDirection: 'column', minWidth: 0, minHeight: 0,
-        ...((kind === 'columns' || kind === 'grid') && { display: 'grid', gridTemplateColumns: `repeat(${count}, minmax(0, 1fr))` }),
-        ...(kind === 'row' && { flexDirection: mobile ? 'column' : 'row' }),
+        ...((kind === 'columns' || kind === 'grid') && { display: 'grid', gridTemplateColumns: `repeat(auto-fit, minmax(max(min(160px, 100%), calc((100% - ${(count - 1) * 16}px) / ${count})), 1fr))` }),
+        ...(kind === 'row' && { flexDirection: mobile ? 'column' : 'row', flexWrap: 'wrap' }),
         ...(kind === 'flex' && { flexDirection: mobile ? 'column' : c.direction, justifyContent: c.justify, flexWrap: 'wrap' }),
         ...((kind === 'container' || kind === 'inner') && { maxWidth: Number(c.width) || undefined, width: '100%', margin: '0 auto' }),
         ...(kind === 'overlay' && { minHeight: Number(c.height) || 320, justifyContent: 'center', padding: 24, color: '#fff', background: `linear-gradient(#0008, #0008), url("${c.image}") center/cover` }),
@@ -93,7 +100,7 @@ const contentStyle = {
     const inner = children.map((child) => {
         const node = <Section key={child.id} section={child} device={device} websiteId={websiteId} wrap={wrap} />;
         const item = wrap ? wrap(child, node) : node;
-        return kind === 'row' ? <div key={child.id} style={{ flex: 1, minWidth: 0, minHeight: 0 }}>{item}</div> : <div key={child.id} style={{ minWidth: 0, minHeight: 0 }}>{item}</div>;
+        return kind === 'row' ? <div key={child.id} style={{ flex: mobile ? 'none' : '1 1 180px', minWidth: 0 }}>{item}</div> : <div key={child.id} style={{ minWidth: 0, minHeight: 0 }}>{item}</div>;
     });
     if (!children.length && wrap) inner.push(<p key="empty" style={{ border: '1px dashed #999', padding: 16 }}>Empty {kind}: select it, then add elements</p>);
     if (kind !== 'form') return <div style={style}>{inner}</div>;
@@ -130,16 +137,18 @@ export default function Section({ section, device, websiteId, wrap }) {
     const rows = (cc.items || '').split('\n').filter(Boolean).map((l) => l.split('|').map((x) => x.trim()));
     const justify = dd.justifyContent === 'between' ? 'space-between' : dd.justifyContent === 'around' ? 'space-around' : dd.justifyContent === 'start' ? 'flex-start' : dd.justifyContent === 'end' ? 'flex-end' : dd.justifyContent || undefined;
     const align = dd.alignItems === 'start' ? 'flex-start' : dd.alignItems === 'end' ? 'flex-end' : dd.alignItems || undefined;
-    const overflow = dd.overflow || (sz.height ? 'auto' : 'hidden');
+    const px = (v) => (/^\d+(\.\d+)?$/.test(v) ? `${v}px` : v || undefined);
     const shellStyle = {
         background, color: dd.color || undefined, fontFamily: dd.font || 'inherit', fontSize: base,
         padding: `${(dd.pad?.[screen] ?? 24)}px 24px`, display: dd.display || 'block',
         flexDirection: dd.flexDirection || undefined, justifyContent: justify, alignItems: align,
         gap: dd.gap ? `${dd.gap}px` : undefined, textAlign: dd.textAlign || undefined,
-        width: sz.width || undefined, height: sz.height || undefined,
-        minWidth: sz.minWidth || undefined, maxWidth: sz.maxWidth || undefined,
-        minHeight: sz.minHeight || undefined, maxHeight: sz.maxHeight || undefined,
-        overflow, boxSizing: 'border-box', minWidth: sz.minWidth || 0, minHeight: sz.minHeight || 0,
+        // height is a floor, so content is never clipped or overlapped
+        ...(wrap ? { width: '100%' } : boxStyle(dd, screen)),
+        minWidth: wrap ? 0 : px(sz.minWidth) || 0, minHeight: px(sz.height) || px(sz.minHeight) || 0,
+        maxHeight: px(sz.maxHeight), overflow: sz.maxHeight ? 'auto' : undefined,
+        ...(!wrap && sz.maxWidth && { maxWidth: `min(100%, ${px(sz.maxWidth)})` }),
+        boxSizing: 'border-box', overflowWrap: 'anywhere',
     };
     const content = (
         <div style={contentStyle}>
@@ -148,9 +157,9 @@ export default function Section({ section, device, websiteId, wrap }) {
                     <Heading c={c} size={base * (mobile ? 1.5 : 2)} />
                 </div>
             ) : split ? (
-                <div style={{ display: 'flex', gap: 32, alignItems: 'center', justifyContent: 'center', flexDirection: mobile ? 'column' : kind === 'imageText' ? 'row-reverse' : 'row', width: '100%', minWidth: 0 }}>
-                    <div style={{ flex: 1, minWidth: 0 }}><Heading c={c} size={base * (mobile ? 2 : 2.8)} /><p style={{ overflowWrap: 'break-word' }}>{c.text}</p>{button}</div>
-                    {c.image && <img src={c.image} alt={c.alt} style={{ flex: 1, minWidth: 0, width: '100%', height: 'auto', maxWidth: '100%', objectFit: 'contain', borderRadius: 12 }} />}
+                <div style={{ display: 'flex', gap: 32, flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', flexDirection: mobile ? 'column' : kind === 'imageText' ? 'row-reverse' : 'row', width: '100%', minWidth: 0 }}>
+                    <div style={{ flex: mobile ? 'none' : '1 1 260px', minWidth: 0 }}><Heading c={c} size={base * (mobile ? 2 : 2.8)} /><p style={{ overflowWrap: 'break-word' }}>{c.text}</p>{button}</div>
+                    {c.image && <img src={c.image} alt={c.alt} style={{ flex: mobile ? 'none' : '1 1 260px', minWidth: 0, width: '100%', height: 'auto', maxWidth: '100%', objectFit: 'contain', borderRadius: 12 }} />}
                 </div>
             ) : (
                 <div style={{ textAlign: 'center', width: '100%', minWidth: 0 }}>
@@ -158,7 +167,7 @@ export default function Section({ section, device, websiteId, wrap }) {
                     {c.text && <p style={{ overflowWrap: 'break-word' }}>{c.text}</p>}
                     {button}
                     {c.items !== undefined && (
-                        <div style={{ display: 'grid', gap: 20, marginTop: 24, width: '100%', gridTemplateColumns: `repeat(${mobile ? 1 : screen === 'tablet' ? 2 : 3}, minmax(0, 1fr))` }}>
+                        <div style={{ display: 'grid', gap: 20, marginTop: 24, width: '100%', gridTemplateColumns: 'repeat(auto-fit, minmax(min(220px, 100%), 1fr))' }}>
                             {rows.map(([title, text, media], i) => (
                                 <div key={i} style={{ border: '1px solid #e5e7eb', borderRadius: 12, padding: 20, minWidth: 0 }}>
                                     {media && (kind === 'features' ? <div style={{ fontSize: 32 }}>{media}</div> : <img src={media} alt={title} style={{ width: '100%', height: 'auto', maxWidth: '100%', objectFit: 'cover', borderRadius: 8 }} />)}
