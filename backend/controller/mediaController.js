@@ -4,6 +4,7 @@ const pages = require('../models/Page');
 const headers = require('../models/Header');
 const footers = require('../models/Footer');
 const nav = require('../models/Navigation');
+const imagekit = require('../config/imagekit');
 
 function owns(user, resource) {
   return resource.userId === user.id || user.role === 'admin';
@@ -44,18 +45,34 @@ async function usedIn(media) {
 
 async function upload(req, res) {
   try {
-    if (!req.file) return res.status(400).json({ error: 'No image uploaded' });
+    if (!req.file) return res.status(400).json({ error: 'No file uploaded' });
+
+    const isVideo = req.file.mimetype === 'video/mp4';
+    const maxSize = isVideo ? 50 * 1024 * 1024 : 10 * 1024 * 1024;
+    if (req.file.size > maxSize) {
+      return res.status(400).json({ error: `File too large. Max ${isVideo ? '50 MB' : '10 MB'} for ${isVideo ? 'video' : 'images'}` });
+    }
+
     let websiteId = req.body?.websiteId || req.query.websiteId || null;
     if (websiteId) {
       const website = await loadOwnedWebsite(req, res, websiteId);
       if (!website) return;
     }
+
+    const file = new File([req.file.buffer], req.file.originalname, { type: req.file.mimetype });
+    const uploadResponse = await imagekit.files.upload({
+      file,
+      fileName: req.file.originalname,
+      folder: websiteId ? `wordpress/${websiteId}` : 'wordpress',
+    });
+
     const media = await createMedia({
       userId: req.user.id,
       websiteId: websiteId || null,
-      filename: req.file.filename,
+      filename: uploadResponse.fileId,
       originalName: req.file.originalname,
-      url: `/uploads/${req.file.filename}`,
+      url: uploadResponse.url,
+      fileId: uploadResponse.fileId,
       size: req.file.size,
       mimeType: req.file.mimetype,
       alt: '',
@@ -97,7 +114,10 @@ async function remove(req, res) {
   const media = await loadOwnedMedia(req, res);
   if (!media) return;
   const hits = await usedIn(media);
-  if (hits.length) return res.status(409).json({ error: `Image is still used in: ${[...new Set(hits)].join(', ')}` });
+  if (hits.length) return res.status(409).json({ error: `File is still used in: ${[...new Set(hits)].join(', ')}` });
+  if (media.fileId) {
+    try { await imagekit.files.delete(media.fileId); } catch (e) {}
+  }
   await removeMedia(media.id);
   res.json({ ok: true });
 }

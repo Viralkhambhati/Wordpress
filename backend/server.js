@@ -24,7 +24,7 @@ app.use('/api/public', require('./routes/public'));
 
 app.get('/api/health', (req, res) => res.json({ ok: true }));
 
-sequelize.sync().then(() => {
+sequelize.sync({ alter: true }).then(() => {
   app.listen(PORT, () =>
     console.log(`backend running on http://localhost:${PORT}`)
   );

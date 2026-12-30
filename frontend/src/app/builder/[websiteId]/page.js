@@ -1,6 +1,6 @@
 'use client';
 
-import { Suspense, useEffect, useState } from 'react';
+import { Suspense, useEffect, useRef, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { useAuth } from '@/context/AuthContext';
@@ -56,6 +56,9 @@ function Builder() {
   const [query, setQuery] = useState('');
   const [busy, setBusy] = useState(false);
   const [site, setSite] = useState(null);
+  const [media, setMedia] = useState([]);
+  const [mediaOpen, setMediaOpen] = useState(false);
+  const mediaTarget = useRef(null);
 
   useEffect(() => { if (!loading && !user) router.replace('/login'); }, [loading, user, router]);
 
@@ -66,13 +69,14 @@ function Builder() {
     api.pages.list(websiteId).then(async (pages) => {
       const p = pages.find((x) => x.id === qs.get('page')) || pages.find((x) => x.isHomepage) || pages[0]
         || await api.pages.create({ websiteId, title: 'Home' });
-      const sections = [...(p.layout?.elements || [])];
-      const image = qs.get('insertImage');
-      if (image) { const s = createSection('imageText'); s.content.image = image; sections.push(s); }
-      const first = { sections, meta: { title: p.title, slug: p.slug, seoTitle: p.seoTitle || '', seoDescription: p.seoDescription || '', canonical: p.globalStyles?.canonical || '', noindex: !!p.globalStyles?.noindex } };
-      setPage(p);
-      setHist({ list: [first], i: 0 });
-      setSaved(image ? null : first);
+    const sections = [...(p.layout?.elements || [])];
+    const image = qs.get('insertImage');
+    if (image) { const s = createSection('imageText'); s.content.image = image; sections.push(s); }
+    const first = { sections, meta: { title: p.title, slug: p.slug, seoTitle: p.seoTitle || '', seoDescription: p.seoDescription || '', canonical: p.globalStyles?.canonical || '', noindex: !!p.globalStyles?.noindex } };
+    setPage(p);
+    setHist({ list: [first], i: 0 });
+    setSaved(image ? null : first);
+    api.media.list(websiteId).then(setMedia).catch(() => {});
     }).catch((e) => window.alert(e.message));
   }, [user, websiteId]);
 
@@ -138,9 +142,25 @@ function Builder() {
   });
   const imageField = (label, value, set) => (
     <div className="space-y-2">
-      <Field label={label} value={value} onChange={set} />
-      <input type="file" accept="image/*" className="w-full text-xs" onChange={(e) => upload(e.target.files[0], set)} />
-      {value && <img src={value} alt="" className="max-h-32 rounded-lg" />}
+      <div className="block space-y-1 text-sm capitalize">
+        <span className="flex justify-between">{label}</span>
+        <input
+          readOnly
+          className={input}
+          value={value ? value.split('/').pop() : ''}
+          title={value}
+        />
+      </div>
+      <div className="flex gap-2">
+        <input type="file" accept="image/*,video/mp4" className="w-full text-xs" onChange={(e) => upload(e.target.files[0], set)} />
+        <button type="button" onClick={() => { mediaTarget.current = set; setMediaOpen(true); }} className={btn}>Select from library</button>
+      </div>
+      {value && (
+        <div className="flex items-center gap-2 mt-1">
+          <img src={value} alt="" className="max-h-24 max-w-32 rounded-lg object-cover" />
+          <span className="text-xs text-gray-500 truncate max-w-xs" title={value}>{value.split('/').pop()}</span>
+        </div>
+      )}
     </div>
   );
 
@@ -247,10 +267,64 @@ function Builder() {
                 </div>
               ))}
               <button type="button" className={btn} onClick={() => group('adv', 'attrs')([...current.adv.attrs, { n: '', v: '' }])}>+ Add data attribute</button>
+              </>}
             </>}
-          </>}
-        </aside>
+          </aside>
+        </div>
+
+        {mediaOpen && (
+          <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
+            <div className="bg-white rounded-2xl shadow-2xl w-full max-w-3xl max-h-[80vh] flex flex-col border border-gray-100">
+              <div className="p-5 border-b border-gray-100 flex items-center justify-between">
+                <h2 className="text-lg font-semibold text-gray-900">Media Library</h2>
+                <button type="button" onClick={() => setMediaOpen(false)} className="rounded-lg hover:bg-gray-100 px-3 py-1.5 text-sm text-gray-600">Close</button>
+              </div>
+              <div className="p-4 border-b border-gray-100">
+                <input
+                  type="text"
+                  placeholder="Search media..."
+                  className="w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm focus:border-[#5048E5] focus:ring-2 focus:ring-indigo-100 outline-none"
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                />
+              </div>
+              <div className="flex-1 overflow-y-auto p-4">
+                {media.length === 0 ? (
+                  <div className="flex flex-col items-center justify-center py-10 text-center">
+                    <p className="text-gray-500 text-sm">No media uploaded yet.</p>
+                  </div>
+                ) : (
+                  <div className="grid gap-3 sm:grid-cols-3 lg:grid-cols-4">
+                    {media
+                      .filter((m) => !query || m.originalName.toLowerCase().includes(query.toLowerCase()))
+                      .map((m) => (
+                        <div
+                          key={m.id}
+                          className="relative group rounded-xl border border-gray-100 overflow-hidden cursor-pointer hover:border-indigo-300"
+                          onClick={() => { mediaTarget.current?.(m.url); setMediaOpen(false); }}
+                        >
+                          {m.mimeType.startsWith('video/') ? (
+                            <div className="aspect-video bg-gray-100 relative overflow-hidden">
+                              <img src={m.url} alt={m.originalName} className="w-full h-full object-cover" />
+                              <div className="absolute inset-0 flex items-center justify-center bg-black/40">
+                                <span className="text-white text-xs font-medium bg-black/60 rounded px-2 py-0.5">Video</span>
+                              </div>
+                            </div>
+                          ) : (
+                            <img src={m.url} alt={m.originalName} className="w-full h-32 object-cover" />
+                          )}
+                          <div className="p-2">
+                            <p className="text-xs text-gray-900 truncate">{m.originalName}</p>
+                            <p className="text-[10px] text-gray-500">{Math.round(m.size / 1024)} KB</p>
+                          </div>
+                        </div>
+                      ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
       </div>
-    </div>
-  );
-}
+    );
+  }

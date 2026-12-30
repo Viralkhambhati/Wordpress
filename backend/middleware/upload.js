@@ -1,8 +1,10 @@
 const multer = require('multer');
 const fs = require('fs');
-const { UPLOAD_DIR } = require('../models/Media');
+const path = require('path');
 
-const storage = multer.diskStorage({
+const UPLOAD_DIR = path.join(__dirname, '..', 'uploads');
+
+const diskStorage = multer.diskStorage({
   destination: (_req, file, cb) => {
     fs.mkdirSync(UPLOAD_DIR, { recursive: true });
     cb(null, UPLOAD_DIR);
@@ -18,15 +20,25 @@ const imageFilter = (_req, file, cb) => {
 };
 
 const uploadWebsiteImage = multer({
-  storage,
+  storage: diskStorage,
   limits: { fileSize: 5 * 1024 * 1024 },
   fileFilter: imageFilter,
 });
 
+const storage = multer.memoryStorage();
+
+const mediaFileFilter = (_req, file, cb) => {
+  const allowed = /image\/(jpeg|jpg|png|gif|webp|svg\+xml)|video\/mp4/;
+  if (!allowed.test(file.mimetype)) {
+    return cb(new Error('Only images (jpg, png, svg, gif, webp) and MP4 videos are allowed'), false);
+  }
+  cb(null, true);
+};
+
 const uploadMedia = multer({
   storage,
-  limits: { fileSize: 10 * 1024 * 1024 },
-  fileFilter: imageFilter,
+  limits: { fileSize: 50 * 1024 * 1024 },
+  fileFilter: mediaFileFilter,
 });
 
 module.exports = { uploadWebsiteImage, uploadMedia };

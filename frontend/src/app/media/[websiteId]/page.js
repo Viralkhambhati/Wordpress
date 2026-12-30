@@ -173,16 +173,16 @@ function MediaLibrary() {
                 <div className="mt-3 space-y-1">
                   <p className="truncate text-sm font-medium text-gray-900">{f.originalName}</p>
                   <p className="text-xs text-gray-500">{f.mimeType} · {formatSize(f.size)}</p>
-                  <input
+                  {/* <input
                     value={f.alt || ''}
                     placeholder="Alt text"
                     onChange={(e) => setFiles((prev) => prev.map((item) => (item.id === f.id ? { ...item, alt: e.target.value } : item)))}
                     onBlur={(e) => updateAlt(f, e.target.value)}
                     className="w-full rounded-lg border border-gray-200 bg-slate-50 px-3 py-1.5 text-xs outline-none focus:border-[#5048E5] focus:ring-4 focus:ring-indigo-100"
-                  />
+                  /> */}
                 </div>
                 <div className="mt-3 flex items-center justify-between gap-2">
-                  <Link href={f.url} target="_blank" rel="noopener noreferrer" className={small}><Icon name="open" />Open</Link>
+                  {/* <Link href={f.url} target="_blank" rel="noopener noreferrer" className={small}><Icon name="open" />Open</Link> */}
                   <button type="button" onClick={() => remove(f)} className={danger}><Icon name="trash" />Delete</button>
                 </div>
               </div>
