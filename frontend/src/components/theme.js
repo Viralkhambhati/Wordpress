@@ -18,6 +18,10 @@ ${[1, 2, 3, 4, 5, 6].map((n) => `.site h${n}{font-size:${h[`h${n}`]}}`).join('')
 .site .cms-btn{display:inline-block;background:${x.background};color:${x.color};border:${x.border};padding:${x.padding};border-radius:${x.borderRadius};font-weight:${x.fontWeight};box-shadow:${x.shadow};transition:${x.transition}}
 .site .cms-btn:hover{background:${x.hover}}.site .cms-btn:active{background:${x.active}}.site .cms-btn:disabled{opacity:${x.disabledOpacity}}
 .cms-el{box-sizing:border-box}
+.site img,.site video,.site iframe{max-width:100%}
+.site p,.site li,.site blockquote,.site h1,.site h2,.site h3,.site h4,.site h5,.site h6{overflow-wrap:break-word}
+.site [class*="flex"] > *{min-width:0}
+.site [class*="grid"] > *{min-width:0}
 @media(max-width:1024px){.site{font-size:${b.tabletSize}}}
 @media(max-width:768px){.site{font-size:${b.mobileSize}}}`;
 }

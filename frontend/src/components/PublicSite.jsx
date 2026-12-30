@@ -44,6 +44,8 @@ function NavList({ items, navigation, websiteId }) {
   return <ul className="flex items-center gap-1">{render(all.filter((i) => !i.parentId))}</ul>;
 }
 
+const stamp = (el, pageId) => ({ ...el, pageId, ...(el.children && { children: el.children.map((c) => stamp(c, pageId)) }) });
+
 function renderElement(el, navigation, settings) {
   return <Fragment key={el.id}>{elementBody(el, navigation, settings)}</Fragment>;
 }
@@ -136,7 +138,7 @@ export default function PublicSite({ data }) {
         )}
 
         <main style={{ maxWidth: '1200px', margin: '0 auto', padding: '24px' }}>
-          {(page.layout?.elements || []).map((el) => renderElement(el, navigation, settings))}
+          {(page.layout?.elements || []).map((el) => renderElement(stamp(el, page.id), navigation, settings))}
         </main>
 
         {chrome ? (

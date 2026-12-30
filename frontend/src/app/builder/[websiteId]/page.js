@@ -8,11 +8,15 @@ import { api } from '@/lib/api';
 import PublishSite from '@/components/PublishSite';
 import { themeCss } from '@/components/theme';
 import { EMPTY, SiteHeader, SiteFooter } from '@/components/Chrome';
-import Section, { KINDS, SIZES, createSection } from '@/components/Sections';
+import Section, { KINDS, SIZES, createSection, getSize, setSize } from '@/components/Sections';
 
 const input = 'w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm text-gray-900';
 const btn = 'rounded-lg border border-gray-200 px-3 py-1.5 text-sm hover:bg-gray-50 disabled:opacity-40';
 const WIDTHS = { desktop: 1100, tablet: 768, mobile: 390 };
+const flatten = (list) => (list || []).flatMap((s) => [s, ...flatten(s.children || [])]);
+// fn returns the replacement array for the matching node
+const edit = (list, id, fn) => (list || []).flatMap((s, i) => (s.id === id ? fn(s, i, list) : [s.children ? { ...s, children: edit(s.children, id, fn) } : s]));
+const reId = (s) => ({ ...s, id: crypto.randomUUID(), ...(s.children && { children: s.children.map(reId) }) });
 const slugify = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
 
 function Tabs({ items, value, onChange }) {
@@ -59,8 +63,16 @@ function Builder() {
   const [media, setMedia] = useState([]);
   const [mediaOpen, setMediaOpen] = useState(false);
   const mediaTarget = useRef(null);
+  const [drag, setDrag] = useState(null);
+  const [delta, setDelta] = useState({ dx: 0, dy: 0, dropIndex: null, dropY: null });
+  const [draft, setDraft] = useState(null);
+  const [hoverId, setHoverId] = useState(null);
+  const dragRef = useRef(null);
+  const deltaRef = useRef(delta);
+  const draftRef = useRef(draft);
+  const canvasRef = useRef(null);
 
-  useEffect(() => { if (!loading && !user) router.replace('/login'); }, [loading, user, router]);
+  useEffect(() => { deltaRef.current = delta; draftRef.current = draft; }, [delta, draft]);
 
   useEffect(() => {
     if (!user) return;
@@ -83,12 +95,151 @@ function Builder() {
   const doc = hist.list[hist.i];
   const { sections, meta } = doc;
   const dirty = saved !== doc;
-  const current = sections.find((s) => s.id === selected);
+  const current = flatten(sections).find((s) => s.id === selected);
 
   const commit = (patch) => setHist((h) => ({ list: [...h.list.slice(0, h.i + 1), { ...h.list[h.i], ...patch }], i: h.i + 1 }));
   const setSections = (next) => commit({ sections: next });
   const setMeta = (k) => (v) => commit({ meta: { ...meta, [k]: v } });
-  const update = (id, patch) => setSections(sections.map((s) => (s.id === id ? { ...s, ...patch } : s)));
+  const update = (id, patch) => setSections(edit(sections, id, (s) => [{ ...s, ...patch }]));
+
+  const findContainer = (list, id, parent = null) => {
+    for (const s of list) {
+      if (s.id === id) return { parent, list };
+      if (s.children) {
+        const found = findContainer(s.children, id, s);
+        if (found) return found;
+      }
+    }
+    return null;
+  };
+
+  const moveInList = (list, id, to) => {
+    const from = list.findIndex((s) => s.id === id);
+    if (from < 0) return list;
+    const next = [...list];
+    const [node] = next.splice(from, 1);
+    let insert = to;
+    if (from < to) insert -= 1;
+    next.splice(Math.max(0, Math.min(next.length, insert)), 0, node);
+    return next;
+  };
+
+  const startMove = (e, s) => {
+    if (s.locked) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const container = findContainer(sections, s.id);
+    dragRef.current = {
+      mode: 'move',
+      id: s.id,
+      parentId: container?.parent?.id ?? null,
+      list: container?.list ?? sections,
+      index: container?.list.findIndex((x) => x.id === s.id) ?? -1,
+    };
+    setDrag(dragRef.current);
+    setDelta({ dx: 0, dy: 0, dropIndex: null, dropY: null });
+    setDraft(null);
+  };
+
+  const startResize = (e, s, direction) => {
+    if (s.locked) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const el = e.currentTarget.closest('[data-section-id]');
+    const rect = el.getBoundingClientRect();
+    const sz = getSize(s.design, device);
+    dragRef.current = {
+      mode: 'resize',
+      id: s.id,
+      direction,
+      startX: e.clientX,
+      startY: e.clientY,
+      startWd: parseFloat(sz.width) || rect.width,
+      startHd: parseFloat(sz.height) || rect.height,
+      minW: parseFloat(s.design.minWidth) || 40,
+      maxW: s.design.maxWidth ? parseFloat(s.design.maxWidth) : Infinity,
+      minH: parseFloat(s.design.minHeight) || 40,
+      maxH: s.design.maxHeight ? parseFloat(s.design.maxHeight) : Infinity,
+      aspect: !!s.design.aspect,
+    };
+    setDrag(dragRef.current);
+    setDelta({ dx: 0, dy: 0, dropIndex: null, dropY: null });
+    setDraft(null);
+  };
+
+  useEffect(() => {
+    if (!drag) return;
+    const onMove = (e) => {
+      const d = dragRef.current;
+      if (!d) return;
+      const dx = e.clientX - d.startX;
+      const dy = e.clientY - d.startY;
+      if (d.mode === 'move') {
+        const scope = d.parentId ? (document.querySelector(`[data-section-id="${d.parentId}"]`)?.closest('[data-section-id]') ?? document) : document;
+        const els = d.list.map((s) => scope.querySelector?.(`[data-section-id="${s.id}"]`)).filter(Boolean);
+        let idx = d.index;
+        let dropY = null;
+        for (let i = 0; i < els.length; i += 1) {
+          if (d.list[i].id === d.id) continue;
+          const r = els[i].getBoundingClientRect();
+          if (e.clientY < r.top + r.height / 2) { idx = i; dropY = r.top; break; }
+        }
+        if (dropY == null && els.length) dropY = els[els.length - 1].getBoundingClientRect().bottom;
+        if (d.index < idx) idx -= 1;
+        const canvas = canvasRef.current?.getBoundingClientRect();
+        setDelta({
+          dx, dy, dropIndex: idx,
+          dropY: canvas && dropY != null ? Math.round(dropY - canvas.top) : null,
+          guideX: canvas ? Math.round(e.clientX - canvas.left) : null,
+          guideY: canvas ? Math.round(e.clientY - canvas.top) : null,
+        });
+      } else {
+        let w = d.startWd;
+        let h = d.startHd;
+        const dir = d.direction;
+        if (dir.includes('e')) w += dx;
+        if (dir.includes('w')) w -= dx;
+        if (dir.includes('s')) h += dy;
+        if (dir.includes('n')) h -= dy;
+        if (d.aspect && (dir.includes('e') || dir.includes('w')) && (dir.includes('s') || dir.includes('n'))) h = w / (d.startWd / d.startHd);
+        w = Math.max(d.minW, Math.min(d.maxW, w));
+        h = Math.max(d.minH, Math.min(d.maxH, h));
+        const patch = { width: `${Math.round(w)}px`, height: `${Math.round(h)}px` };
+        setDraft(edit(sections, d.id, (s) => ({ ...s, design: setSize(s.design, device, patch) })));
+        setDelta({ dx, dy, dropIndex: null, dropY: null });
+      }
+    };
+    const finish = () => {
+      const d = dragRef.current;
+      if (!d) return;
+      const currentDelta = deltaRef.current;
+      const currentDraft = draftRef.current;
+      if (d.mode === 'move') {
+        let list = d.list;
+        const to = Math.max(0, Math.min(list.length - 1, currentDelta.dropIndex ?? d.index));
+        if (to !== d.index) list = moveInList(list, d.id, to);
+        const dx = currentDelta.dx || 0;
+        if (Math.abs(dx) > 2) list = edit(list, d.id, (s) => ({ ...s, design: { ...s.design, marginLeft: Math.round((Number(s.design.marginLeft || 0) + dx)) } }));
+        const next = d.parentId ? edit(sections, d.parentId, (p) => ({ ...p, children: list })) : list;
+        setSections(next);
+      } else if (currentDraft) {
+        setSections(currentDraft.sections);
+      }
+      setDrag(null);
+      setDraft(null);
+      setDelta({ dx: 0, dy: 0, dropIndex: null, dropY: null });
+    };
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', finish);
+    window.addEventListener('pointercancel', finish);
+    return () => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', finish);
+      window.removeEventListener('pointercancel', finish);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [drag]);
+
   const group = (name, k) => (v) => update(current.id, { [name]: { ...current[name], [k]: v } });
   const select = (id) => { setSelected(id); setRight('section'); };
   const move = (from, to) => {
@@ -97,11 +248,56 @@ function Builder() {
     next.splice(to, 0, ...next.splice(from, 1));
     setSections(next);
   };
-  const add = (kind) => { const s = createSection(kind); setSections([...sections, s]); select(s.id); };
-  const duplicate = (s) => {
-    const copy = { ...structuredClone(s), id: crypto.randomUUID() };
-    setSections(sections.flatMap((x) => (x.id === s.id ? [x, copy] : [x])));
+  const add = (kind) => {
+    const s = createSection(kind);
+    setSections(current?.children ? edit(sections, current.id, (p) => [{ ...p, children: [...p.children, s] }]) : [...sections, s]);
+    if (!current?.children || s.children) select(s.id);
   };
+  const shift = (list, id, by) => {
+    const i = list.findIndex((s) => s.id === id);
+    if (i < 0) return list.map((s) => (s.children ? { ...s, children: shift(s.children, id, by) } : s));
+    const next = [...list];
+    if (i + by >= 0 && i + by < next.length) next.splice(i + by, 0, ...next.splice(i, 1));
+    return next;
+  };
+  const duplicate = (s) => setSections(edit(sections, s.id, (x) => [x, reId(x)]));
+
+  const HANDLE = 'absolute z-30 flex items-center justify-center bg-blue-600 text-white shadow-md hover:bg-blue-700 select-none touch-none';
+  const resizeHandles = (s) => {
+    if (selected !== s.id || s.locked) return null;
+    const pos = 'w-3 h-3 -translate-x-1/2 -translate-y-1/2 rounded-sm';
+    return (
+      <>
+        {[['n', 'left-1/2 -top-1.5 -translate-x-1/2 cursor-ns-resize', 'h-3 w-2'], ['s', 'left-1/2 -bottom-1.5 -translate-x-1/2 cursor-ns-resize', 'h-3 w-2'], ['w', '-left-1.5 top-1/2 -translate-y-1/2 cursor-ew-resize', 'w-3 h-2'], ['e', '-right-1.5 top-1/2 -translate-y-1/2 cursor-ew-resize', 'w-3 h-2'], ['nw', '-left-1.5 -top-1.5 cursor-nwse-resize', 'w-3 h-3'], ['ne', '-right-1.5 -top-1.5 cursor-nesw-resize', 'w-3 h-3'], ['sw', '-left-1.5 -bottom-1.5 cursor-nesw-resize', 'w-3 h-3'], ['se', '-right-1.5 -bottom-1.5 cursor-nwse-resize', 'w-3 h-3']].map(([dir, cls, dim]) => (
+          <div key={dir} className={`${HANDLE} ${pos} ${cls} ${dim}`} style={{ touchAction: 'none' }} onPointerDown={(e) => startResize(e, s, dir)} title={`Resize ${dir}`} />
+        ))}
+      </>
+    );
+  };
+
+  const toolbar = (s) => {
+    if (selected !== s.id) return null;
+    const sz = getSize(s.design, device);
+    const applySize = (patch) => update(s.id, { design: setSize(s.design, device, patch) });
+    return (
+      <div className="absolute -top-12 left-1/2 z-40 flex -translate-x-1/2 flex-wrap items-center gap-1 rounded-lg border border-blue-200 bg-white px-2 py-1.5 shadow-xl">
+        <button type="button" title="Move" className="rounded px-2 py-1 text-xs hover:bg-blue-50" onPointerDown={(e) => startMove(e, s)}>↔ Move</button>
+        <input className={`${input} w-20`} value={sz.width || ''} placeholder="Width" onChange={(e) => applySize({ width: e.target.value })} />
+        <input className={`${input} w-20`} value={sz.height || ''} placeholder="Height" onChange={(e) => applySize({ height: e.target.value })} />
+        <button type="button" title="Reset size" className="rounded px-2 py-1 text-xs hover:bg-blue-50" onClick={() => applySize({ width: '', height: '' })}>Reset size</button>
+        <button type="button" title={s.locked ? 'Unlock' : 'Lock'} onClick={() => update(s.id, { locked: !s.locked })} className={`rounded px-2 py-1 text-xs ${s.locked ? 'bg-amber-100 text-amber-800' : 'hover:bg-blue-50'}`}>{s.locked ? '🔓 Unlock' : '🔒 Lock'}</button>
+        <button type="button" title="Duplicate" onClick={() => duplicate(s)} className="rounded px-2 py-1 text-xs hover:bg-blue-50">⧉ Duplicate</button>
+        <button type="button" title="Delete" onClick={() => window.confirm('Delete this section?') && setSections(edit(sections, s.id, () => []))} className="rounded px-2 py-1 text-xs hover:bg-red-50 text-red-600">🗑 Delete</button>
+      </div>
+    );
+  };
+
+  const dropIndicator = () => {
+    if (drag?.mode !== 'move' || delta.dropY == null) return null;
+    return <div className="pointer-events-none absolute left-0 right-0 z-20 h-1 bg-blue-600" style={{ top: delta.dropY }} />;
+  };
+
+  const d_list = draft?.sections || sections;
 
   async function save(status = page.status) {
     setBusy(true);
@@ -127,19 +323,47 @@ function Builder() {
   const chrome = { ...EMPTY, ...site?.globalStyles?.chrome, menus: site?.globalStyles?.menus };
   const framed = site?.globalStyles?.chrome || site?.globalStyles?.menus;
   const frame = { onClickCapture: (e) => { e.preventDefault(); e.stopPropagation(); router.push(`/header-footer/${websiteId}`); }, title: 'Click to edit header and footer' };
-  const actions = (s, i) => (
+  const actions = (s) => (
     <span className="flex gap-1 text-gray-700">
-      {[['↑', 'Move up', () => move(i, i - 1)], ['↓', 'Move down', () => move(i, i + 1)], ['⧉', 'Duplicate', () => duplicate(s)], [s.hidden ? '🙈' : '👁', 'Show or hide', () => update(s.id, { hidden: !s.hidden })], ['🗑', 'Delete', () => window.confirm('Delete section?') && setSections(sections.filter((x) => x.id !== s.id))]].map(([icon, title, run]) => (
+      {[['↑', 'Move up', () => setSections(shift(sections, s.id, -1))], ['↓', 'Move down', () => setSections(shift(sections, s.id, 1))], ['⧉', 'Duplicate', () => duplicate(s)], [s.hidden ? '🙈' : '👁', 'Show or hide', () => update(s.id, { hidden: !s.hidden })], ['🗑', 'Delete', () => window.confirm('Delete section?') && setSections(edit(sections, s.id, () => []))]].map(([icon, title, run]) => (
         <button key={title} type="button" title={title} onClick={(e) => { e.stopPropagation(); run(); }} className="rounded bg-white px-1.5 shadow-sm">{icon}</button>
       ))}
     </span>
   );
-  const drag = (i) => ({
+  const layerDrag = (i) => ({
     draggable: true,
     onDragStart: (e) => e.dataTransfer.setData('text/plain', i),
     onDragOver: (e) => e.preventDefault(),
     onDrop: (e) => { e.preventDefault(); const from = e.dataTransfer.getData('text/plain'); if (from !== '') move(Number(from), i); },
   });
+  const wrap = (child, node) => sectionCard(child, node);
+  const sectionCard = (s, node) => {
+    const selectedHere = selected === s.id;
+    const dragging = drag?.id === s.id && drag.mode === 'move';
+    const parentId = findContainer(sections, s.id)?.parent?.id ?? 'root';
+    const style = dragging ? { transform: `translate(${delta.dx}px, ${delta.dy}px)`, zIndex: 50, position: 'relative' } : undefined;
+    return (
+      <div key={s.id} data-section-id={s.id} data-parent-id={parentId} className={`relative ${selectedHere ? 'ring-2 ring-blue-500' : ''}`} style={style}
+        onPointerEnter={() => setHoverId(s.id)} onPointerLeave={() => setHoverId((h) => (h === s.id ? null : h))}
+        onClickCapture={(e) => { if (e.target.closest('a')) e.preventDefault(); }}
+        onClick={() => select(s.id)}>
+        {selectedHere && toolbar(s)}
+        {resizeHandles(s)}
+        {(!s.locked && (selectedHere || hoverId === s.id)) && (
+          <div className="absolute -left-3 -top-3 z-30 flex h-6 w-6 cursor-grab items-center justify-center rounded-md bg-blue-600 text-xs text-white shadow-md select-none" style={{ touchAction: 'none' }} onPointerDown={(e) => startMove(e, s)} title="Drag to move">⠿</div>
+        )}
+        {node}
+      </div>
+    );
+  };
+  const layer = (s, i, depth) => (
+    <div key={s.id} style={{ marginLeft: depth * 12 }} className="space-y-2">
+      <div {...(depth ? {} : layerDrag(i))} onClick={() => select(s.id)} className={`flex cursor-pointer items-center justify-between rounded-lg border p-2 text-sm ${selected === s.id ? 'border-blue-500 bg-blue-50' : ''}`}>
+        <span>{KINDS[s.kind]?.label || s.type}</span>{actions(s)}
+      </div>
+      {s.children?.map((c, n) => layer(c, n, depth + 1))}
+    </div>
+  );
   const imageField = (label, value, set) => (
     <div className="space-y-2">
       <div className="block space-y-1 text-sm capitalize">
@@ -189,33 +413,36 @@ function Builder() {
         <aside className="w-80 shrink-0 space-y-3 overflow-y-auto border-r p-4">
           <Tabs items={['add', 'layers']} value={left} onChange={setLeft} />
           {left === 'add' ? <>
+            <p className="text-xs text-gray-500">{current?.children ? `Adding inside: ${KINDS[current.kind].label}` : 'Adding to the page'}</p>
+            {current && <button type="button" className={btn} onClick={() => setSelected(null)}>Deselect (add to page)</button>}
             <input className={input} placeholder="Search sections..." value={query} onChange={(e) => setQuery(e.target.value)} />
             {Object.entries(KINDS).filter(([, k]) => k.label.toLowerCase().includes(query.toLowerCase())).map(([key, k]) => (
               <button key={key} type="button" onClick={() => add(key)} className="block w-full rounded-xl border p-4 text-left hover:border-violet-400">
                 <b className="font-medium">{k.label}</b><span className="block text-sm text-gray-500">{k.hint}</span>
               </button>
             ))}
-          </> : sections.map((s, i) => (
-            <div key={s.id} {...drag(i)} onClick={() => select(s.id)} className={`flex cursor-grab items-center justify-between rounded-lg border p-2 text-sm ${selected === s.id ? 'border-violet-500 bg-violet-50' : ''}`}>
-              <span>⋮⋮ {KINDS[s.kind]?.label || s.type}</span>{actions(s, i)}
-            </div>
-          ))}
+          </> : sections.map((s, i) => layer(s, i, 0))}
         </aside>
 
         <main className="min-w-0 flex-1 overflow-auto bg-gray-50 p-4">
           <div className="mx-auto mb-4 w-56"><Tabs items={['website', 'structure']} value={view} onChange={setView} /></div>
           <style>{themeCss(site?.globalStyles)}</style>
-          <div className="site mx-auto min-h-[500px] border" style={{ maxWidth: WIDTHS[device] }}>
+          <div className="site mx-auto relative min-h-[500px] border" style={{ maxWidth: WIDTHS[device] }}>
             {framed && <div {...frame} onClickCapture={(e) => { if (!dirty || window.confirm('Leave without saving?')) frame.onClickCapture(e); else e.preventDefault(); }}><SiteHeader chrome={chrome} name={site.name} websiteId={websiteId} /></div>}
-            {!sections.length && <p className="p-10 text-center text-gray-400">Add a section from the left panel</p>}
-            {sections.map((s, i) => (
-              <div key={s.id} {...drag(i)} onClickCapture={(e) => { if (e.target.closest('a')) e.preventDefault(); }} onClick={() => select(s.id)} className={`relative ${selected === s.id ? 'outline outline-2 outline-violet-500' : ''}`}>
-                {selected === s.id && <div className="absolute right-2 top-2 z-10">{actions(s, i)}</div>}
-                {view === 'website' && s.type === 'section' && !s.hidden && !s.adv.hide[device]
-                  ? <Section section={s} device={device} websiteId={websiteId} />
-                  : <div className="m-2 rounded-lg border border-dashed p-6 text-sm text-gray-500">{KINDS[s.kind]?.label || `Old element: ${s.type}`}{s.hidden || s.adv?.hide[device] ? ' (hidden)' : ''}</div>}
+            {!d_list.length && <p className="p-10 text-center text-gray-400">Add a section from the left panel</p>}
+            {drag?.mode === 'move' && delta.guideX != null && delta.guideY != null && (
+              <div className="pointer-events-none absolute z-20" style={{ left: delta.guideX, top: delta.guideY }}>
+                <div className="h-px w-12 bg-blue-500" />
+                <div className="w-px h-12 bg-blue-500" />
               </div>
-            ))}
+            )}
+            {dropIndicator()}
+            {d_list.map((s) => {
+              const node = view === 'website' && s.type === 'section' && !s.hidden && !s.adv.hide[device]
+                ? <Section section={s} device={device} websiteId={websiteId} wrap={wrap} />
+                : <div className="m-2 rounded-lg border border-dashed p-6 text-sm text-gray-500">{KINDS[s.kind]?.label || `Old element: ${s.type}`}{s.hidden || s.adv?.hide[device] ? ' (hidden)' : ''}</div>;
+              return sectionCard(s, node);
+            })}
             {framed && <div className="pointer-events-none"><SiteFooter chrome={chrome} name={site.name} websiteId={websiteId} /></div>}
           </div>
         </main>
@@ -243,11 +470,22 @@ function Builder() {
             <Tabs items={['content', 'design', 'advanced']} value={sTab} onChange={setSTab} />
             {sTab === 'content' && Object.entries(current.content).map(([k, v]) => (
               <div key={current.id + k}>
-                {k === 'image' ? imageField('image', v, group('content', k))
-                  : <Field label={k === 'highlight' ? 'Highlighted words' : k} value={v} onChange={group('content', k)} type={typeof v === 'boolean' ? 'checkbox' : ['heading', 'text', 'items'].includes(k) ? 'textarea' : 'text'} max={['heading', 'highlight'].includes(k) ? 160 : undefined} />}
+                {['image', 'before', 'after'].includes(k) ? imageField(k, v, group('content', k))
+                  : <Field label={k === 'highlight' ? 'Highlighted words' : k} value={v} onChange={group('content', k)} type={typeof v === 'boolean' ? 'checkbox' : ['heading', 'text', 'items', 'code'].includes(k) ? 'textarea' : 'text'} max={['heading', 'highlight'].includes(k) ? 160 : undefined} />}
               </div>
             ))}
             {sTab === 'design' && <>
+              <Field label="Display" value={current.design.display || 'block'} options={['block', 'flex', 'inline-block', 'grid', 'none']} onChange={group('design', 'display')} />
+              {current.design.display === 'flex' && <>
+                <Field label="Flex direction" value={current.design.flexDirection || 'row'} options={['row', 'column', 'row-reverse', 'column-reverse']} onChange={group('design', 'flexDirection')} />
+                <Field label="Justify content" value={current.design.justifyContent || 'start'} options={['start', 'center', 'end', 'between', 'around']} onChange={group('design', 'justifyContent')} />
+                <Field label="Align items" value={current.design.alignItems || 'start'} options={['start', 'center', 'end', 'stretch']} onChange={group('design', 'alignItems')} />
+                <Field label="Gap" type="number" value={current.design.gap ?? 16} onChange={group('design', 'gap')} />
+              </>}
+              {current.design.display === 'grid' && <>
+                <Field label="Gap" type="number" value={current.design.gap ?? 16} onChange={group('design', 'gap')} />
+              </>}
+              <Field label="Text align" value={current.design.textAlign || 'left'} options={['left', 'center', 'right']} onChange={group('design', 'textAlign')} />
               <Field label="Background" value={current.design.bg} options={['none', 'color', 'image']} onChange={group('design', 'bg')} />
               {current.design.bg === 'color' && <Field label="Background colour" type="color" value={current.design.bgColor} onChange={group('design', 'bgColor')} />}
               {current.design.bg === 'image' && imageField('Background image', current.design.bgImage, group('design', 'bgImage'))}
@@ -255,6 +493,16 @@ function Builder() {
               <Field label="Font family" value={current.design.font} options={['inherit', 'Arial', 'Georgia', 'Verdana', 'monospace']} onChange={group('design', 'font')} />
               <Field label="Font size" value={current.design.size} options={Object.keys(SIZES)} onChange={group('design', 'size')} />
               <Field label={`Top and bottom padding (${device})`} type="number" value={current.design.pad[device]} onChange={(v) => group('design', 'pad')({ ...current.design.pad, [device]: Number(v) })} />
+              <Field label="Width" value={getSize(current.design, device).width || ''} onChange={(v) => update(current.id, { design: setSize(current.design, device, { width: v }) })} placeholder="e.g. 100%, 400px, auto" />
+              <Field label="Height" value={getSize(current.design, device).height || ''} onChange={(v) => update(current.id, { design: setSize(current.design, device, { height: v }) })} placeholder="e.g. 300px, auto" />
+              <Field label="Min width" value={getSize(current.design, device).minWidth || ''} onChange={(v) => update(current.id, { design: setSize(current.design, device, { minWidth: v }) })} placeholder="e.g. 200px" />
+              <Field label="Max width" value={getSize(current.design, device).maxWidth || ''} onChange={(v) => update(current.id, { design: setSize(current.design, device, { maxWidth: v }) })} placeholder="e.g. 1200px" />
+              <Field label="Min height" value={getSize(current.design, device).minHeight || ''} onChange={(v) => update(current.id, { design: setSize(current.design, device, { minHeight: v }) })} placeholder="e.g. 100px" />
+              <Field label="Max height" value={getSize(current.design, device).maxHeight || ''} onChange={(v) => update(current.id, { design: setSize(current.design, device, { maxHeight: v }) })} placeholder="e.g. 800px" />
+              <Field label="Overflow" value={current.design.overflow || 'hidden'} options={['hidden', 'auto', 'visible']} onChange={group('design', 'overflow')} />
+              <Field label="Maintain aspect ratio" type="checkbox" value={!!current.design.aspect} onChange={(v) => group('design', 'aspect')(v)} />
+              <Field label="Locked" type="checkbox" value={!!current.locked} onChange={(v) => update(current.id, { locked: v })} />
+              <Field label="Collapse section" type="checkbox" value={current.design.collapsed || false} onChange={group('design', 'collapsed')} />
             </>}
             {sTab === 'advanced' && <>
               <Field label="Hide section" type="checkbox" value={current.hidden} onChange={(v) => update(current.id, { hidden: v })} />
