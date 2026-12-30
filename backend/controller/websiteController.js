@@ -67,7 +67,7 @@ async function update(req, res) {
     if (url !== undefined) data.url = url;
     if (logo !== undefined) data.logo = logo;
     if (favicon !== undefined) data.favicon = favicon;
-    if (globalStyles !== undefined) data.globalStyles = globalStyles;
+    if (globalStyles !== undefined) data.globalStyles = { ...req.website.globalStyles, ...globalStyles };
     res.json((await updateWebsite(req.website.id, data)).toJSON());
   } catch (e) {
     res.status(500).json({ error: e.message });
@@ -98,7 +98,7 @@ async function updateSettings(req, res) {
     if (url !== undefined) data.url = url;
     if (logo !== undefined) data.logo = logo;
     if (favicon !== undefined) data.favicon = favicon;
-    if (globalStyles !== undefined) data.globalStyles = globalStyles;
+    if (globalStyles !== undefined) data.globalStyles = { ...req.website.globalStyles, ...globalStyles };
     res.json(settingsOf((await updateWebsite(req.website.id, data)).toJSON()));
   } catch (e) {
     res.status(500).json({ error: e.message });
@@ -110,7 +110,7 @@ async function globalStyles(req, res) {
 }
 
 async function updateGlobalStyles(req, res) {
-  const updated = await updateWebsite(req.website.id, { globalStyles: req.body?.globalStyles || {} });
+  const updated = await updateWebsite(req.website.id, { globalStyles: { ...req.website.globalStyles, ...req.body?.globalStyles } });
   res.json({ globalStyles: updated.globalStyles });
 }
 

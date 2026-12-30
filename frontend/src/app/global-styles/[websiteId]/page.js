@@ -1,209 +1,136 @@
 'use client';
 
 import { Suspense, useEffect, useState } from 'react';
-import Link from 'next/link';
 import { useParams } from 'next/navigation';
-import { useAuth } from '@/context/AuthContext';
-import { api } from '@/lib/api';
+import Link from 'next/link';
 import DashboardShell from '@/components/DashboardShell';
-import { Button, Input, Card } from '@/components/ui';
+import { api } from '@/lib/api';
+import { DEFAULTS, FONTS, withDefaults, themeCss } from '@/components/theme';
 
-
-const defaults = {
-  primary: '#4f46e5',
-  secondary: '#6366f1',
-  text: '#111827',
-  background: '#ffffff',
-  heading: { fontFamily: 'system-ui, sans-serif', fontSize: '2rem', fontWeight: '700', lineHeight: '1.2' },
-  body: { fontFamily: 'system-ui, sans-serif', fontSize: '16px', lineHeight: '1.6' },
-  button: { background: '#4f46e5', color: '#ffffff', padding: '10px 20px', borderRadius: '6px', fontWeight: '600' },
-};
-
-const merge = (saved) => {
-  const s = saved || {};
-  return {
-    ...defaults,
-    ...s,
-    heading: { ...defaults.heading, ...(s.heading || {}) },
-    body: { ...defaults.body, ...(s.body || {}) },
-    button: { ...defaults.button, ...(s.button || {}) },
+const input = 'w-full rounded-lg border border-gray-200 px-3 py-2 text-sm';
+const btn = 'rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm';
+const GRID = [...[0, 15, 25, 33, 45, 55, 65, 75, 85, 95, 100].map((l) => [0, 0, l]),
+  ...[92, 80, 68, 56, 45, 34, 22].flatMap((l) => [0, 20, 40, 55, 120, 165, 190, 215, 240, 265, 300].map((h) => [h, 80, l]))];
+function hex([h, s, l]) {
+  const f = (n) => {
+    const k = (n + h / 30) % 12;
+    const v = l / 100 - (s / 100) * Math.min(l / 100, 1 - l / 100) * Math.max(-1, Math.min(k - 3, 9 - k, 1));
+    return Math.round(v * 255).toString(16).padStart(2, '0');
   };
-};
+  return `#${f(0)}${f(8)}${f(4)}`;
+}
+const PRESETS = { Violet: ['#7c3aed', '#111827', '#ffffff'], Ocean: ['#0369a1', '#0f172a', '#f0f9ff'], Forest: ['#15803d', '#14532d', '#f7fee7'], Midnight: ['#8b5cf6', '#f9fafb', '#111827'] };
 
-export default function GlobalStylesPage() {
+function ColorField({ label, value, fallback, onChange }) {
+  const [open, setOpen] = useState(false);
   return (
-    <Suspense fallback={<div className="p-8 text-sm text-gray-500">Loading...</div>}>
-      <GlobalStyles />
-    </Suspense>
+    <div className="space-y-2 text-sm">
+      <span>{label}</span>
+      <div className="flex gap-2">
+        <button type="button" aria-label={`Open ${label} grid`} onClick={() => setOpen(!open)} className="h-9 w-12 shrink-0 rounded border" style={{ background: value }} />
+        <input className={input} value={value} onChange={(e) => onChange(e.target.value)} placeholder="HEX, rgb() or hsl()" />
+        <input type="color" value={/^#[0-9a-f]{6}$/i.test(value) ? value : '#000000'} onChange={(e) => onChange(e.target.value)} className="h-9 w-10" />
+        <button type="button" className={btn} onClick={() => onChange(fallback)}>Reset</button>
+      </div>
+      {open && <div className="grid gap-1" style={{ gridTemplateColumns: 'repeat(11, 1fr)' }}>
+        {GRID.map((c) => { const v = hex(c); return <button key={c.join()} type="button" title={v} onClick={() => onChange(v)} className={`h-6 rounded border ${v === value ? 'ring-2 ring-violet-600' : ''}`} style={{ background: v }} />; })}
+      </div>}
+    </div>
   );
 }
 
-function GlobalStyles() {
-  const { user } = useAuth();
-  const params = useParams();
-  const websiteId = params.websiteId;
-  const [gs, setGs] = useState(defaults);
-  const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState('');
-  const [notice, setNotice] = useState('');
+export default function GlobalStylesPage() {
+  return <Suspense fallback={<p className="p-8">Loading...</p>}><Editor /></Suspense>;
+}
+
+function Editor() {
+  const { websiteId } = useParams();
+  const [g, setG] = useState(DEFAULTS);
+  const [status, setStatus] = useState('');
+  const [gradient, setGradient] = useState(['linear', '#ffffff', '#ede9fe']);
 
   useEffect(() => {
-    if (!user) return;
-    api.websites.get(websiteId)
-      .then((w) => setGs(merge(w.globalStyles)))
-      .catch((e) => setError(e.message))
-      .finally(() => setLoading(false));
-  }, [user, websiteId]);
+    api.websites.get(websiteId).then((w) => setG(withDefaults(w.globalStyles))).catch((e) => setStatus(e.message));
+  }, [websiteId]);
 
-  const set = (path, value) => {
-    setGs((prev) => {
-      if (path.includes('.')) {
-        const [k, k2] = path.split('.');
-        return { ...prev, [k]: { ...prev[k], [k2]: value } };
-      }
-      return { ...prev, [path]: value };
-    });
-  };
+  const change = (patch) => { setG((old) => ({ ...old, ...patch })); setStatus('● Unsaved changes'); };
+  const inside = (group, key) => (v) => change({ [group]: { ...g[group], [key]: v } });
 
-  const save = async (e) => {
-    e.preventDefault();
-    setSaving(true);
-    setError('');
+  async function save() {
+    const { primary, secondary, text, background, link, heading, body, button } = g;
     try {
-      const payload = {
-        ...gs,
-        button: { ...gs.button, background: gs.button.background || gs.primary },
-      };
-      await api.websites.updateGlobalStyles(websiteId, payload);
-      setGs(payload);
-      setNotice('Global styles saved and applied to the public site.');
-    } catch (e) { setError(e.message); } finally { setSaving(false); }
-  };
+      await api.websites.updateGlobalStyles(websiteId, { primary, secondary, text, background, link, heading, body, button });
+      setStatus('Saved');
+    } catch (e) { setStatus(e.message); }
+  }
+  function exportStyles() {
+    const a = document.createElement('a');
+    const { chrome, menus, ...styles } = g;
+    a.href = URL.createObjectURL(new Blob([JSON.stringify(styles, null, 2)], { type: 'application/json' }));
+    a.download = 'global-styles.json';
+    a.click();
+  }
+  async function importStyles(file) {
+    try {
+      const { chrome, menus, ...styles } = JSON.parse(await file.text());
+      change(withDefaults(styles));
+    } catch { setStatus('Invalid JSON file'); }
+  }
 
-  if (loading) return <div className="p-8 text-sm text-gray-500">Loading...</div>;
+  const fields = (group) => Object.entries(g[group]).map(([k, v]) => (
+    ['background', 'color', 'hover', 'active'].includes(k) && group === 'button'
+      ? <div key={k} className="sm:col-span-2"><ColorField label={`Button ${k}`} value={v} fallback={DEFAULTS.button[k]} onChange={inside(group, k)} /></div>
+      : <label key={k} className="block space-y-1 text-sm capitalize">{k.replace(/([A-Z])/g, ' $1')}
+        {k === 'fontFamily' || k === 'fontWeight'
+          ? <select className={input} value={v} onChange={(e) => inside(group, k)(e.target.value)}>{(k === 'fontFamily' ? FONTS : ['400', '500', '600', '700', '800', '900']).map((o) => <option key={o}>{o}</option>)}</select>
+          : <input className={input} value={v} onChange={(e) => inside(group, k)(e.target.value)} />}
+      </label>
+  ));
+  const card = (title, children, reset) => (
+    <div className="rounded-xl border bg-white p-4">
+      <div className="mb-3 flex justify-between"><h3 className="font-semibold">{title}</h3>{reset && <button type="button" className="text-sm text-violet-700" onClick={() => change({ [reset]: DEFAULTS[reset] })}>Reset</button>}</div>
+      <div className="grid gap-3 sm:grid-cols-2">{children}</div>
+    </div>
+  );
 
   return (
     <DashboardShell websiteId={websiteId}>
-      <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold text-gray-900">Global Styles</h1>
-          <p className="text-sm text-gray-500">Reusable colors and typography for your whole site. Individual elements can still override these values.</p>
+      <div className="space-y-4 text-gray-900">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h1 className="text-2xl font-semibold">Global Styles</h1>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-sm text-amber-700">{status}</span>
+            <Link className={btn} href={`/settings/${websiteId}`}>Site settings</Link>
+            <Link className={btn} href={`/header-footer/${websiteId}`}>Header &amp; Footer</Link>
+            <a className={btn} href={`/preview/${websiteId}`} target="_blank" rel="noreferrer">Preview site</a>
+            <button type="button" className={btn} onClick={exportStyles}>Export</button>
+            <label className={btn}>Import<input type="file" accept=".json" className="hidden" onChange={(e) => e.target.files[0] && importStyles(e.target.files[0])} /></label>
+            <button type="button" className={btn} onClick={() => change(DEFAULTS)}>Reset all</button>
+            <button type="button" className="rounded-lg bg-gray-900 px-4 py-2 text-sm text-white" onClick={save}>Save</button>
+          </div>
         </div>
-        <div className="flex gap-2">
-          <Link href={`/settings/${websiteId}`} className="rounded-md border border-gray-200 px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50">Site Settings</Link>
-          <Link href={`/header-footer/${websiteId}`} className="rounded-md border border-gray-200 px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50">Header & Footer</Link>
+        <style>{themeCss(g)}</style>
+        <div className="site space-y-2 rounded-xl border p-6">
+          <h1>Heading 1</h1><h2>Heading 2</h2><h3>Heading 3</h3>
+          <p>Body text preview. <a href="#preview" onClick={(e) => e.preventDefault()}>This is a link</a></p>
+          <button type="button" className="cms-btn">Button</button> <button type="button" className="cms-btn" disabled>Disabled</button>
         </div>
-      </div>
-
-      {error && <div className="mb-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</div>}
-      {notice && <div className="mb-4 rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-700">{notice}</div>}
-
-      <form onSubmit={save}>
-        <div className="grid gap-6 lg:grid-cols-[1fr_320px]">
-          <div className="space-y-6">
-            <Card className="p-5">
-              <h2 className="mb-3 text-sm font-semibold text-gray-900">Colors</h2>
-              <div className="grid gap-3 sm:grid-cols-2">
-                <label className="block text-sm text-gray-700">Primary color
-                  <Input type="color" value={gs.primary} onChange={(e) => set('primary', e.target.value)} className="mt-1 h-10 w-full" />
-                </label>
-                <label className="block text-sm text-gray-700">Secondary color
-                  <Input type="color" value={gs.secondary} onChange={(e) => set('secondary', e.target.value)} className="mt-1 h-10 w-full" />
-                </label>
-                <label className="block text-sm text-gray-700">Text color
-                  <Input type="color" value={gs.text} onChange={(e) => set('text', e.target.value)} className="mt-1 h-10 w-full" />
-                </label>
-                <label className="block text-sm text-gray-700">Background color
-                  <Input type="color" value={gs.background} onChange={(e) => set('background', e.target.value)} className="mt-1 h-10 w-full" />
-                </label>
-              </div>
-            </Card>
-
-            <Card className="p-5">
-              <h2 className="mb-3 text-sm font-semibold text-gray-900">Heading typography</h2>
-              <div className="grid gap-3 sm:grid-cols-2">
-                <label className="block text-sm text-gray-700">Font family
-                  <Input value={gs.heading.fontFamily} onChange={(e) => set('heading.fontFamily', e.target.value)} className="mt-1" />
-                </label>
-                <label className="block text-sm text-gray-700">Font size
-                  <Input value={gs.heading.fontSize} onChange={(e) => set('heading.fontSize', e.target.value)} className="mt-1" />
-                </label>
-                <label className="block text-sm text-gray-700">Font weight
-                  <select value={gs.heading.fontWeight} onChange={(e) => set('heading.fontWeight', e.target.value)} className="w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm mt-1">
-                    {[400, 500, 600, 700, 800, 900].map((w) => <option key={w} value={w}>{w}</option>)}
-                  </select>
-                </label>
-                <label className="block text-sm text-gray-700">Line height
-                  <Input value={gs.heading.lineHeight} onChange={(e) => set('heading.lineHeight', e.target.value)} className="mt-1" />
-                </label>
-              </div>
-            </Card>
-
-            <Card className="p-5">
-              <h2 className="mb-3 text-sm font-semibold text-gray-900">Body typography</h2>
-              <div className="grid gap-3 sm:grid-cols-2">
-                <label className="block text-sm text-gray-700">Font family
-                  <Input value={gs.body.fontFamily} onChange={(e) => set('body.fontFamily', e.target.value)} className="mt-1" />
-                </label>
-                <label className="block text-sm text-gray-700">Font size
-                  <Input value={gs.body.fontSize} onChange={(e) => set('body.fontSize', e.target.value)} className="mt-1" />
-                </label>
-                <label className="block text-sm text-gray-700 sm:col-span-2">Line height
-                  <Input value={gs.body.lineHeight} onChange={(e) => set('body.lineHeight', e.target.value)} className="mt-1" />
-                </label>
-              </div>
-            </Card>
-
-            <Card className="p-5">
-              <h2 className="mb-3 text-sm font-semibold text-gray-900">Default button</h2>
-              <div className="grid gap-3 sm:grid-cols-2">
-                <label className="block text-sm text-gray-700">Background color
-                  <Input type="color" value={gs.button.background} onChange={(e) => set('button.background', e.target.value)} className="mt-1 h-10 w-full" />
-                </label>
-                <label className="block text-sm text-gray-700">Text color
-                  <Input type="color" value={gs.button.color} onChange={(e) => set('button.color', e.target.value)} className="mt-1 h-10 w-full" />
-                </label>
-                <label className="block text-sm text-gray-700">Padding
-                  <Input value={gs.button.padding} onChange={(e) => set('button.padding', e.target.value)} className="mt-1" />
-                </label>
-                <label className="block text-sm text-gray-700">Border radius
-                  <Input value={gs.button.borderRadius} onChange={(e) => set('button.borderRadius', e.target.value)} className="mt-1" />
-                </label>
-                <label className="block text-sm text-gray-700 sm:col-span-2">Font weight
-                  <select value={gs.button.fontWeight} onChange={(e) => set('button.fontWeight', e.target.value)} className="w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm mt-1">
-                    {[400, 500, 600, 700, 800].map((w) => <option key={w} value={w}>{w}</option>)}
-                  </select>
-                </label>
-              </div>
-            </Card>
-
-            <div className="flex items-center gap-3">
-              <Button type="submit" disabled={saving}>{saving ? 'Saving...' : 'Save global styles'}</Button>
-              <Link href={`/preview/${params.websiteId}`} target="_blank" rel="noopener noreferrer" className="text-sm font-medium text-[#5048E5] hover:underline">Preview site →</Link>
+        <div className="grid gap-4 xl:grid-cols-2">
+          {card('Colors', <div className="space-y-4 sm:col-span-2">
+            <div className="flex gap-2">{Object.entries(PRESETS).map(([name, [primary, text, background]]) => <button key={name} type="button" className={btn} onClick={() => change({ primary, text, background, link: primary, button: { ...g.button, background: primary } })}>{name}</button>)}</div>
+            {['primary', 'secondary', 'text', 'background', 'link'].map((k) => <ColorField key={k} label={`${k[0].toUpperCase()}${k.slice(1)} color`} value={g[k]} fallback={DEFAULTS[k]} onChange={(v) => change({ [k]: v })} />)}
+            <div className="flex flex-wrap items-center gap-2 text-sm">
+              Gradient
+              <select className={btn} value={gradient[0]} onChange={(e) => setGradient([e.target.value, gradient[1], gradient[2]])}><option>linear</option><option>radial</option></select>
+              {[1, 2].map((i) => <input key={i} type="color" value={gradient[i]} onChange={(e) => setGradient(gradient.map((x, j) => (j === i ? e.target.value : x)))} />)}
+              <button type="button" className={btn} onClick={() => change({ background: `${gradient[0]}-gradient(${gradient[1]}, ${gradient[2]})` })}>Apply to background</button>
             </div>
-            </div>
-
-        <div className="space-y-4">
-          <Card className="p-5">
-            <h2 className="mb-3 text-sm font-semibold text-gray-900">Live preview</h2>
-            <div className="rounded-lg border border-gray-200 p-4" style={{ background: gs.background, color: gs.text }}>
-              <h1 style={{ fontFamily: gs.heading.fontFamily, fontSize: gs.heading.fontSize, fontWeight: Number(gs.heading.fontWeight), lineHeight: gs.heading.lineHeight }}>Heading sample</h1>
-              <p style={{ fontFamily: gs.body.fontFamily, fontSize: gs.body.fontSize, lineHeight: gs.body.lineHeight }}>Body text sample that shows your global typography and colors across the site.</p>
-              <span className="inline-block" style={{ background: gs.button.background, color: gs.button.color, padding: gs.button.padding, borderRadius: gs.button.borderRadius, fontWeight: Number(gs.button.fontWeight) }}>Button sample</span>
-            </div>
-          </Card>
-          <Card className="p-5">
-            <h2 className="mb-2 text-sm font-semibold text-gray-900">How overrides work</h2>
-            <ul className="list-disc space-y-1 pl-5 text-sm text-gray-600">
-              <li>Global values are the defaults for the whole site.</li>
-              <li>Any element you style in the page, header or footer builder overrides the global value for that element only.</li>
-              <li>Changing a global value updates every element that does not have its own override.</li>
-            </ul>
-          </Card>
+          </div>)}
+          {card('Headings', fields('heading'), 'heading')}
+          {card('Body text', fields('body'), 'body')}
+          {card('Buttons', fields('button'), 'button')}
         </div>
       </div>
-      </form>
     </DashboardShell>
   );
 }

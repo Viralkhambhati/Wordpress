@@ -48,7 +48,7 @@ async function create(req, res) {
     location,
     isDefault: existing.length === 0,
   });
-  if (items.length) await nav.replaceItems(menu.id, items.map((it, i) => normalizeItem(it, i)));
+  if (items.length) await nav.replaceItems(menu.id, await Promise.all(items.map((it, i) => normalizeItem(it, i))));
   if (existing.length === 0) await nav.setDefault(req.website.id, menu.id);
   res.status(201).json(await withItems(menu));
 }
@@ -80,7 +80,7 @@ async function remove(req, res) {
 
 async function replaceItems(req, res) {
   const items = Array.isArray(req.body?.items) ? req.body.items : [];
-  await nav.replaceItems(req.menu.id, items.map((it, i) => normalizeItem(it, i)));
+  await nav.replaceItems(req.menu.id, await Promise.all(items.map((it, i) => normalizeItem(it, i))));
   res.json(await withItems(await nav.findMenuById(req.menu.id)));
 }
 

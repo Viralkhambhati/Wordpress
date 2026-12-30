@@ -71,7 +71,7 @@ async function removeItem(id) { return NavItem.destroy({ where: { id } }); }
 async function removeItemsByMenu(menuId) { return NavItem.destroy({ where: { menuId } }); }
 async function replaceItems(menuId, list) {
   await removeItemsByMenu(menuId);
-  return (list || []).map((it, i) => NavItem.create({
+  return Promise.all((list || []).map((it, i) => NavItem.create({
     menuId,
     label: it.label || '',
     url: it.url || '',
@@ -79,7 +79,7 @@ async function replaceItems(menuId, list) {
     parentId: it.parentId || null,
     target: it.target || '_self',
     order: it.order !== undefined ? it.order : i,
-  }));
+  })));
 }
 async function findByPageId(pageId) { return NavItem.findAll({ where: { pageId } }); }
 async function findAllItems() { return NavItem.findAll(); }

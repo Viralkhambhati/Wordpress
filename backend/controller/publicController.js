@@ -6,8 +6,8 @@ const nav = require('../models/Navigation');
 
 function resolveLayout(row, inline) {
   if (row) return { elements: row.elements || [], responsive: row.responsive || {} };
-  if (Array.isArray(inline)) return { elements: inline, responsive: {} };
-  if (inline && Array.isArray(inline.elements)) return { elements: inline.elements, responsive: inline.responsive || {} };
+  if (Array.isArray(inline) && inline.length) return { elements: inline, responsive: {} };
+  if (inline?.elements?.length) return { elements: inline.elements, responsive: inline.responsive || {} };
   return null;
 }
 
@@ -25,7 +25,7 @@ async function build(website, page) {
 
   let menu = null;
   if (header) {
-    const h = header.toJSON();
+    const h = header.toJSON ? header.toJSON() : header;
     const navEl = (h.elements || []).find((e) => e.type === 'nav' && e.props?.menuId);
     if (navEl) menu = await nav.findMenuById(navEl.props.menuId);
   }
