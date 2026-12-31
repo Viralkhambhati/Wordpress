@@ -1,4 +1,5 @@
 'use client';
+import Skeleton from '@/components/Skeleton';
 import { Upload, PanelTop, Palette, ArrowRight } from 'lucide-react';
 
 import { Suspense, useEffect, useState } from 'react';
@@ -7,6 +8,7 @@ import { useParams } from 'next/navigation';
 import { useAuth } from '@/context/AuthContext';
 import { api } from '@/lib/api';
 import DashboardShell from '@/components/DashboardShell';
+import { useToast } from '@/components/Toast';
 
 
 const slugify = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
@@ -19,7 +21,7 @@ const small = 'inline-flex cursor-pointer items-center gap-2 rounded-lg border b
 
 export default function SiteSettingsPage() {
   return (
-    <Suspense fallback={<div className="p-8 text-sm text-gray-500">Loading...</div>}>
+    <Suspense fallback={<Skeleton />}>
       <SiteSettings />
     </Suspense>
   );
@@ -29,6 +31,7 @@ function SiteSettings() {
   const { user } = useAuth();
   const params = useParams();
   const websiteId = params.websiteId;
+  const toast = useToast();
   const [website, setWebsite] = useState(null);
   const [pages, setPages] = useState([]);
   const [form, setForm] = useState({ name: '', slug: '', description: '', url: '' });
@@ -73,6 +76,7 @@ function SiteSettings() {
         await api.pages.update(homepageId, { isHomepage: true });
       }
       setNotice('Settings saved.');
+      toast('Settings saved.', 'success');
       await load();
     } catch (e) { setError(e.message); } finally { setSaving(false); }
   };
@@ -112,7 +116,7 @@ function SiteSettings() {
     } catch (e) { setError(e.message); } finally { setUploading(null); e.target.value = ''; }
   };
 
-  if (!website) return <div className="p-8 text-sm text-gray-500">{error || 'Loading...'}</div>;
+  if (!website) return (error ? <div className="p-8 text-sm text-gray-500">{error}</div> : <Skeleton />);
 
   const uploader = (type, title, src) => (
     <div className={`${card} p-5`}>

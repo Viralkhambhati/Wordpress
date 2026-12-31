@@ -1,5 +1,7 @@
 'use client';
 
+import { ANIMATIONS } from '@/components/animations';
+import Skeleton from '@/components/Skeleton';
 import { Suspense, useEffect, useRef, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
@@ -14,6 +16,7 @@ import { Type, FormInput, Image as ImageIcon, Layout, Sparkles, Code, Briefcase,
 import IconPicker from '@/components/IconPicker';
 import DesignPanel from '@/components/DesignPanel';
 import RichField from '@/components/RichField';
+import { useToast } from '@/components/Toast';
 
 const input = 'w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm text-gray-900';
 const btn = 'rounded-lg border border-gray-200 px-3 py-1.5 text-sm hover:bg-gray-50 disabled:opacity-40';
@@ -48,7 +51,7 @@ function Field({ label, value, onChange, type = 'text', options, max }) {
 }
 
 export default function BuilderPage() {
-  return <Suspense fallback={<p className="p-8">Loading...</p>}><Builder /></Suspense>;
+  return <Suspense fallback={<Skeleton />}><Builder /></Suspense>;
 }
 
 function Builder() {
@@ -56,6 +59,7 @@ function Builder() {
   const router = useRouter();
   const { user, loading } = useAuth();
   const dialog = useDialog();
+  const toast = useToast();
   const [viewport, setViewport] = useState({ w: WIDTHS.desktop, h: 800 });
   const [area, setArea] = useState(null);
   const [areaWidth, setAreaWidth] = useState(0);
@@ -70,6 +74,15 @@ function Builder() {
   const [view, setView] = useState('website');
   const [device, setDevice] = useState('desktop');
   const [query, setQuery] = useState('');
+  const [openGroups, setOpenGroups] = useState(new Set());
+
+  const [panels, setPanels] = useState({ left: null, right: null });
+  const panelClass = (k) => (panels[k] === null ? 'hidden lg:flex' : panels[k] ? 'flex' : 'hidden');
+  const togglePanel = (k) => setPanels((p) => {
+    const open = !(p[k] ?? window.innerWidth >= 1024);
+    const other = k === 'left' ? 'right' : 'left';
+    return { ...p, [k]: open, ...(open && window.innerWidth < 1024 && { [other]: false }) };
+  });
   const [busy, setBusy] = useState(false);
   const [site, setSite] = useState(null);
   const [media, setMedia] = useState([]);
@@ -359,6 +372,7 @@ function Builder() {
       setPage(p);
       setSaved(doc);
       setBusy(false);
+      toast('Page saved.', 'success');
       return p;
     } catch (e) { dialog.alert(e.message); }
     setBusy(false);
@@ -383,7 +397,7 @@ function Builder() {
     try { done((await api.media.upload(form)).url); } catch (e) { dialog.alert(e.message); }
   }
 
-  if (!user || !page || !site) return <p className="p-8">Loading...</p>;
+  if (!user || !page || !site) return <Skeleton />;
 
   const settings = { ...site.settings, websiteId };
   const leave = async (href) => {
@@ -428,14 +442,14 @@ function Builder() {
       </div>
     );
   };
-  const layer = (s, i, depth) => (
-    <div key={s.id} style={{ marginLeft: depth * 12 }} className="space-y-2">
-      <div {...(depth ? {} : layerDrag(i))} onClick={() => select(s.id)} className={`flex cursor-pointer items-center justify-between rounded-lg border p-2 text-sm ${selected === s.id ? 'border-blue-500 bg-blue-50' : ''}`}>
-        <span>{KINDS[s.kind]?.label || s.type}</span>{actions(s)}
+    const layer = (s, i, depth) => (
+      <div key={s.id} style={{ marginLeft: depth * 12 }} className="space-y-2">
+        <div {...(depth ? {} : layerDrag(i))} onClick={() => select(s.id)} className={`flex cursor-pointer items-center justify-between rounded-lg border p-2 text-sm ${selected === s.id ? 'border-blue-500 bg-blue-50' : ''}`}>
+          <span>{KINDS[s.kind]?.label || s.type}</span>{actions(s)}
+        </div>
+        {s.children?.map((c, n) => layer(c, n, depth + 1))}
       </div>
-      {s.children?.map((c, n) => layer(c, n, depth + 1))}
-    </div>
-  );
+    );
   const imageField = (label, value, set) => (
     <div className="space-y-2">
       <div className="block space-y-1 text-sm capitalize">
@@ -462,7 +476,7 @@ function Builder() {
 
   return (
     <div className="flex h-screen flex-col bg-white text-gray-900">
-      <header className="flex items-center justify-between gap-3 border-b px-5 py-3">
+      <header className="flex flex-wrap items-center justify-between gap-3 border-b px-5 py-3">
         <div className="flex items-center gap-5">
           <Link href={`/pages/${websiteId}`} onClick={(e) => { e.preventDefault(); leave(`/pages/${websiteId}`); }}><ArrowLeft size={16} className="inline align-[-2px]" aria-hidden="true" /> Pages</Link>
           <div>
@@ -470,8 +484,14 @@ function Builder() {
             <p className="text-sm text-gray-500">/{meta.slug}</p>
           </div>
         </div>
-        <div className="flex items-center gap-2">
-          <Tabs items={Object.keys(WIDTHS)} value={device} onChange={setDevice} />
+        <div className="flex flex-wrap items-center gap-2">
+          <button type="button" role="toggle" aria-pressed={panels.left === null || panels.left === true} onClick={() => togglePanel('left')} className={`rounded-lg px-3 py-2 text-sm flex items-center gap-2 ${panels.left === null || panels.left === true ? 'bg-black text-white' : 'text-gray-600 hover:bg-gray-100'}`}><Plus size={14} /> Add</button>
+          <button type="button" role="toggle" aria-pressed={panels.right === null || panels.right === true} onClick={() => togglePanel('right')} className={`rounded-lg px-3 py-2 text-sm flex items-center gap-2 ${panels.right === null || panels.right === true ? 'bg-black text-white' : 'text-gray-600 hover:bg-gray-100'}`}><SlidersHorizontal size={14} /> Settings</button>
+          <div className="flex gap-1" role="tablist" aria-label="Device view">
+            {[['desktop', Monitor], ['tablet', Tablet], ['mobile', Smartphone]].map(([name, Icon]) => (
+              <button key={name} type="button" role="tab" aria-pressed={device === name} onClick={() => setDevice(name)} className={`rounded-lg px-2 py-2 text-sm ${device === name ? 'bg-black text-white' : 'text-gray-600 hover:bg-gray-100'}`}><Icon size={14} /></button>
+            ))}
+          </div>
           <button type="button" className={btn} disabled={!hist.i} onClick={() => setHist((h) => ({ ...h, i: h.i - 1 }))} title="Undo"><Undo2 size={16} /></button>
           <button type="button" className={btn} disabled={hist.i === hist.list.length - 1} onClick={() => setHist((h) => ({ ...h, i: h.i + 1 }))} title="Redo"><Redo2 size={16} /></button>
           <button type="button" className={btn} disabled={busy} onClick={preview}><Eye size={14} className="inline align-[-2px]" aria-hidden="true" /> Preview</button>
@@ -480,27 +500,32 @@ function Builder() {
         </div>
       </header>
 
-      <div className="flex min-h-0 flex-1">
-        <aside className="w-80 shrink-0 flex flex-col border-r p-4">
+      <div className="relative flex min-h-0 flex-1">
+        <aside className={`${panelClass('left')} w-80 max-w-[85vw] shrink-0 flex-col border-r bg-white p-4 max-lg:absolute max-lg:inset-y-0 max-lg:left-0 max-lg:z-50 max-lg:shadow-xl`}>
           <Tabs items={['add', 'layers']} value={left} onChange={setLeft} />
+          {/* <p className="text-xs text-gray-500">{current?.children ? `Adding inside: ${KINDS[current.kind].label}` : 'Adding to the page'}</p> */}
+              {current && <button type="button" className={btn} onClick={() => setSelected(null)}>Deselect (add to page)</button>}
           <div className="mt-3 flex-1 overflow-y-auto space-y-3">
             {left === 'add' ? <>
-              <p className="text-xs text-gray-500">{current?.children ? `Adding inside: ${KINDS[current.kind].label}` : 'Adding to the page'}</p>
-              {current && <button type="button" className={btn} onClick={() => setSelected(null)}>Deselect (add to page)</button>}
+              
               <input className={input} placeholder="Search sections..." value={query} onChange={(e) => setQuery(e.target.value)} />
-              {Object.entries(Object.entries(KINDS).reduce((acc, [key, k]) => { const g = k.group || 'Other'; (acc[g] = acc[g] || []).push([key, k]); return acc; }, {})).map(([group, items]) => (
-                <div key={group} className="space-y-2">
-                  <h3 className="flex items-center gap-2 text-xs font-semibold uppercase text-gray-500">
-                    {group === 'Basic' ? <Type size={14} /> : group === 'Form' ? <FormInput size={14} /> : group === 'Gallery & Media' ? <ImageIcon size={14} /> : group === 'Layout' ? <Layout size={14} /> : group === 'Content' ? <Sparkles size={14} /> : group === 'Interactive' ? <MousePointerClick size={14} /> : group === 'Business' ? <Briefcase size={14} /> : group === 'Advanced' ? <Code size={14} /> : <Layers size={14} />}
-                    {group}
-                  </h3>
-                  {items.filter(([, k]) => k.label.toLowerCase().includes(query.toLowerCase())).map(([key, k]) => (
-                    <button key={key} type="button" onClick={() => add(key)} className="block w-full rounded-xl border p-4 text-left hover:border-black">
-                      <b className="font-medium">{k.label}</b><span className="block text-sm text-gray-500">{k.hint}</span>
+              {Object.entries(Object.entries(KINDS).reduce((acc, [key, k]) => { const g = k.group || 'Other'; (acc[g] = acc[g] || []).push([key, k]); return acc; }, {})).map(([group, items]) => {
+                const isOpen = openGroups.has(group);
+                const toggle = (e) => { e.stopPropagation(); setOpenGroups((prev) => { const next = new Set(prev); next.has(group) ? next.delete(group) : next.add(group); return next; }); };
+                const visible = items.filter(([, k]) => k.label.toLowerCase().includes(query.toLowerCase()));
+                const shouldOpen = Boolean(query) && visible.length > 0;
+                return (
+                  <div key={group} className="space-y-2">
+                    <button type="button" onClick={toggle} className="flex items-center gap-2 w-full text-left px-2 py-1.5 rounded-lg border border-gray-200 hover:bg-gray-50 text-sm" aria-expanded={isOpen || shouldOpen}>
+                      {group === 'Basic' ? <Type size={13} /> : group === 'Form' ? <FormInput size={13} /> : group === 'Gallery & Media' ? <ImageIcon size={13} /> : group === 'Layout' ? <Layout size={13} /> : group === 'Content' ? <Sparkles size={13} /> : group === 'Interactive' ? <MousePointerClick size={13} /> : group === 'Business' ? <Briefcase size={13} /> : group === 'Advanced' ? <Code size={13} /> : <Layers size={13} />}
+                      <span className="font-semibold uppercase text-gray-600">{group}</span>
+                      <span className={`ml-auto text-xs ${(isOpen || shouldOpen) ? 'rotate-180' : ''}`}>▾</span>
                     </button>
-                  ))}
+                    {(isOpen || shouldOpen) && visible.map(([key, k]) => (
+                      <button key={key} type="button" onClick={() => add(key)} className="block w-full rounded-xl border p-4 text-left hover:border-black"><b className="font-medium">{k.label}</b><span className="block text-sm text-gray-500">{k.hint}</span></button>
+                    ))}
                 </div>
-              ))}
+              );})}
             </> : <div>{sections.map((s, i) => layer(s, i, 0))}</div>}
           </div>
         </aside>
@@ -534,7 +559,7 @@ function Builder() {
           </div>
         </main>
 
-        <aside className="w-96 shrink-0 space-y-4 overflow-y-auto border-l p-4">
+        <aside className={`${panelClass('right')} w-96 max-w-[85vw] shrink-0 flex-col gap-4 overflow-y-auto border-l bg-white p-4 max-lg:absolute max-lg:inset-y-0 max-lg:right-0 max-lg:z-50 max-lg:shadow-xl`}>
           <Tabs items={['section', 'page']} value={right} onChange={setRight} />
           {right === 'page' ? <>
             <Tabs items={['general', 'seo']} value={pTab} onChange={setPTab} />
@@ -554,6 +579,14 @@ function Builder() {
               <Field label="Hide from search engines" type="checkbox" value={meta.noindex} onChange={setMeta('noindex')} />
             </>}
           </> : current?.type !== 'section' ? <p className="text-sm text-gray-500">Select a section</p> : <>
+            <div className="space-y-2 rounded-xl border p-3">
+              <label className="block space-y-1 text-sm">Animation (Preview / Publish)
+                <select className={input} value={current.adv.anim || 'none'} onChange={(e) => group('adv', 'anim')(e.target.value)}>
+                  {Object.entries(ANIMATIONS).map(([key, a]) => <option key={key} value={key}>{a.label}</option>)}
+                </select>
+              </label>
+              {current.adv.anim && current.adv.anim !== 'none' && [['animDuration', 'Duration (seconds)'], ['animDelay', 'Delay (seconds)']].map(([k, label]) => <Field key={k} label={label} type="number" value={current.adv[k]} onChange={group('adv', k)} />)}
+            </div>
             <Tabs items={['content', 'design', 'advanced']} value={sTab} onChange={setSTab} />
             {sTab === 'content' && Object.entries({ ...KINDS[current.kind]?.content, ...current.content }).map(([k, v]) => {
               const set = (value) => update(current.id, { content: { ...KINDS[current.kind]?.content, ...current.content, [k]: value } });
@@ -632,10 +665,10 @@ function Builder() {
                           )}
                           <div className="p-2">
                             <p className="text-xs text-gray-900 truncate">{m.originalName}</p>
-                            <p className="text-[10px] text-gray-500">{Math.round(m.size / 1024)} KB</p>
-                          </div>
+                          <p className="text-[10px] text-gray-500">{Math.round(m.size / 1024)} KB</p>
                         </div>
-                      ))}
+                      </div>
+                    ))}
                   </div>
                 )}
               </div>

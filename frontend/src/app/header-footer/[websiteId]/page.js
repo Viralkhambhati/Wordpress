@@ -1,7 +1,8 @@
 'use client';
+import Skeleton from '@/components/Skeleton';
 import { ArrowRight } from 'lucide-react';
 
-import { Suspense, useEffect, useState } from 'react';
+import { Suspense, useEffect, useRef, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import DashboardShell from '@/components/DashboardShell';
 import { useAuth } from '@/context/AuthContext';
@@ -10,25 +11,30 @@ import { useDialog } from '@/components/Dialog';
 import { pageOf, toPage } from '@/lib/links';
 import { themeCss } from '@/components/theme';
 import { EMPTY, TYPES, SiteHeader, SiteFooter } from '@/components/Chrome';
+import { MediaPicker } from '@/components/MediaPicker';
+import { useToast } from '@/components/Toast';
 
 const input = 'w-full rounded-lg border border-gray-200 px-3 py-2 text-sm';
 const LIMITS = { heading: 80, text: 200, placeholder: 60 };
 const LABELS = { alt: 'Logo alt text', newTab: 'Open in new tab', show: 'Show newsletter', company: 'Company number', country: 'Registration country', year: 'Copyright year', copyright: 'Copyright text', legal: 'Legal information' };
 
 export default function HeaderFooterPage() {
-  return <Suspense fallback={<p className="p-8">Loading...</p>}><Editor /></Suspense>;
+  return <Suspense fallback={<Skeleton />}><Editor /></Suspense>;
 }
 
 function Editor() {
   const { websiteId } = useParams();
   const router = useRouter();
   const dialog = useDialog();
+  const toast = useToast();
   const [pages, setPages] = useState([]);
   const { user, loading } = useAuth();
   const [site, setSite] = useState(null);
   const [c, setC] = useState(EMPTY);
   const [tab, setTab] = useState('header');
   const [status, setStatus] = useState('');
+  const [mediaOpen, setMediaOpen] = useState(false);
+  const mediaTarget = useRef(null);
 
   useEffect(() => { if (!loading && !user) router.replace('/login'); }, [loading, user, router]);
   useEffect(() => {
@@ -61,6 +67,7 @@ function Editor() {
     try {
       await api.websites.updateGlobalStyles(websiteId, { chrome: c });
       setStatus('Saved. Live on all pages.');
+      toast('Header & Footer saved.', 'success');
     } catch (e) { setStatus(e.message); }
   }
 
@@ -74,9 +81,13 @@ function Editor() {
         <span className="flex justify-between">{label}{max && <span className="text-gray-400">{v.length}/{max}</span>}</span>
         {k === 'type' ? <select {...props}>{Object.keys(TYPES).map((t) => <option key={t}>{t}</option>)}</select>
           : ['address', 'legal', 'text'].includes(k) && tab !== 'header' ? <textarea {...props} rows={3} /> : k === 'logo' ? (
-          <div className="flex items-center gap-2">
-            <input type="text" readOnly className={input} value={(String(v).split('/').pop() || 'No file selected')} placeholder="No file selected" />
-            <input type="file" accept="image/*" className="text-xs" onChange={(e) => upload(e.target.files[0], change)} />
+          <div className="flex flex-col gap-2">
+            <div className="flex items-center gap-2 flex-wrap">
+              <div className="flex-1 min-w-0"><input type="text" readOnly className={input} value={(String(v).split('/').pop() || 'No file selected')} placeholder="No file selected" /></div>
+              <input type="file" accept="image/*" className="text-xs" onChange={(e) => upload(e.target.files[0], change)} />
+              <button type="button" className="rounded-lg bg-black px-3 py-1.5 text-xs font-medium text-white hover:bg-gray-700" onClick={() => { mediaTarget.current = change; setMediaOpen(true); }}>Select from library</button>
+            </div>
+            {v && <img src={v} alt={c.alt || 'Logo'} className="h-12 w-auto rounded-lg border border-gray-200 object-contain bg-white" />}
           </div>
         ) : <input {...props} />}
       </label>
@@ -91,8 +102,13 @@ function Editor() {
       </select>
     </label>
   );
-  const group = (key) => Object.entries(c[key]).filter(([k]) => k !== 'pageId').map(([k, v]) => (k === 'url' ? pageSelect(key) : field(k, v, (next) => set(key, { ...c[key], [k]: next }))));
+  const group = (key) => Object.entries(c[key]).filter(([k]) => k !== 'pageId' && k !== 'links').map(([k, v]) => (k === 'url' ? pageSelect(key) : field(k, v, (next) => set(key, { ...c[key], [k]: next }))));
   const card = (title, body) => <div className="space-y-3 rounded-xl border border-black bg-white p-4"><h3 className="font-semibold text-black">{title}</h3>{body}</div>;
+
+  const colors = { ...EMPTY.colors, ...c.colors };
+  const links = c.footer.links || [];
+  const setLinks = (next) => set('footer', { ...c.footer, links: next });
+  const editLink = (i, patch) => setLinks(links.map((l, j) => (j === i ? { ...l, ...patch } : l)));
 
   return (
     <DashboardShell websiteId={websiteId}>
@@ -110,6 +126,9 @@ function Editor() {
         </div>
         <div className="grid gap-4 lg:grid-cols-2">
           {tab === 'header' && <>
+            {card('Header colours', [['bg', 'Background'], ['text', 'Navigation text']].map(([k, label]) => (
+              <label key={k} className="flex items-center justify-between text-sm">{label}<input type="color" value={colors[k]} onChange={(e) => set('colors', { ...colors, [k]: e.target.value })} /></label>
+            )))}
             {card('Logo', ['logo', 'alt'].map((k) => field(k, c[k], (v) => set(k, v))))}
             {card('Navigation links', <a className="text-sm text-black" href={`/navigation/${websiteId}`}>Manage menus on the Navigation page <ArrowRight size={14} className="inline align-[-2px]" aria-hidden="true" /></a>)}
             {card('Primary button', group('primary'))}
@@ -117,7 +136,22 @@ function Editor() {
           </>}
           {tab === 'newsletter' && card('Newsletter', group('news'))}
           {tab === 'footer' && card('Footer', group('footer'))}
+          {tab === 'footer' && card('Footer links', <>
+            <datalist id="page-urls">{pages.map((p) => <option key={p.id} value={`/${p.slug}`}>{p.title}</option>)}</datalist>
+            {links.map((l, i) => (
+              <div key={i} className="space-y-2 rounded-lg border p-2">
+                <input className={input} placeholder="Label" value={l.label} onChange={(e) => editLink(i, { label: e.target.value })} />
+                <input className={input} list="page-urls" placeholder="/page or https://..." value={l.url} onChange={(e) => editLink(i, { url: e.target.value })} />
+                <div className="flex justify-between text-sm">
+                  <label className="flex gap-2"><input type="checkbox" checked={!!l.newTab} onChange={(e) => editLink(i, { newTab: e.target.checked })} />Open in new tab</label>
+                  <button type="button" className="text-red-600" onClick={() => setLinks(links.filter((_, j) => j !== i))}>Remove</button>
+                </div>
+              </div>
+            ))}
+            <button type="button" className="rounded-lg border border-black px-3 py-1.5 text-sm" onClick={() => setLinks([...links, { label: '', url: '' }])}>+ Add link</button>
+          </>)}
         </div>
+        <MediaPicker open={mediaOpen} onClose={() => setMediaOpen(false)} onPick={(url) => mediaTarget.current?.(url)} websiteId={websiteId} />
       </div>
     </DashboardShell>
   );

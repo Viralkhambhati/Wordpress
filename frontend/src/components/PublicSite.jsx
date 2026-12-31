@@ -1,5 +1,6 @@
 'use client';
 
+import useSiteAnimations from './useSiteAnimations';
 import { Fragment, useEffect, useState } from 'react';
 import Slider from './Slider';
 import Section from './Sections';
@@ -100,7 +101,7 @@ function elementBody(el, navigation, settings) {
 }
 
 // One frame for builder, preview and live site, so all three look the same.
-export function SiteFrame({ data, device, minHeight = '100vh', wrapHeader = (n) => n, wrapFooter = (n) => n, children }) {
+export function SiteFrame({ data, device, minHeight = '100vh', wrapHeader = (n) => n, wrapFooter = (n) => n, live, children }) {
   const { page, header, footer, navigation } = data;
   const settings = { ...data.settings, websiteId: data.base || data.website.id };
   const g = settings.globalStyles || {};
@@ -149,8 +150,8 @@ export function SiteFrame({ data, device, minHeight = '100vh', wrapHeader = (n) 
 
   return (
     <div className="site" style={{ minHeight, display: 'flex', flexDirection: 'column' }}>
-      {wrapHeader(top)}
-      <main style={{ flex: 1, width: '100%', boxSizing: 'border-box', maxWidth: '1100px', margin: '0 auto', padding: '24px', display: 'flex', flexWrap: 'wrap', alignItems: 'flex-start', alignContent: 'flex-start' }}>
+      {live ? <div style={{ position: 'sticky', top: 0, zIndex: 100 }}>{top}</div> : wrapHeader(top)}
+      <main style={{ flex: 1, width: '100%', boxSizing: 'border-box', overflowX: live ? 'clip' : undefined, display: 'flex', flexWrap: 'wrap', alignItems: 'flex-start', alignContent: 'flex-start' }}>
         {children}
       </main>
       {wrapFooter(bottom)}
@@ -160,6 +161,7 @@ export function SiteFrame({ data, device, minHeight = '100vh', wrapHeader = (n) 
 
 export default function PublicSite({ data }) {
   const device = useDevice();
+  useSiteAnimations(data, device);
   const { website, page, navigation } = data || {};
   // browser tab icon: website logo first, then favicon
   const icon = data?.settings?.logo || data?.settings?.globalStyles?.chrome?.logo || data?.settings?.favicon;
@@ -188,8 +190,8 @@ export default function PublicSite({ data }) {
       {page.globalStyles?.canonical && <link rel="canonical" href={page.globalStyles.canonical} />}
       {page.globalStyles?.noindex && <meta name="robots" content="noindex" />}
       <style>{themeCss(settings.globalStyles)}</style>
-      <SiteFrame data={data} device={device}>
-        {(page.layout?.elements || []).map((el) => el.type === 'section' ? renderElement(stamp(el, page.id), navigation, settings) : <div key={el.id} style={{ width: '100%' }}>{renderElement(el, navigation, settings)}</div>)}
+      <SiteFrame data={data} device={device} live>
+        {(page.layout?.elements || []).map((el) => el.type === 'section' ? renderElement(stamp(el, page.id), navigation, settings) : <div key={el.id} style={{ width: '100%', padding: '0 24px', boxSizing: 'border-box' }}>{renderElement(el, navigation, settings)}</div>)}
       </SiteFrame>
     </>
   );

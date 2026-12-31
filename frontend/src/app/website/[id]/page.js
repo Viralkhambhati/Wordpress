@@ -1,4 +1,5 @@
 'use client';
+import Skeleton from '@/components/Skeleton';
 import { ArrowRight } from 'lucide-react';
 
 import { Suspense, useEffect, useState } from 'react';
@@ -38,7 +39,7 @@ const outline = 'inline-flex items-center gap-2 rounded-lg border border-black b
 
 export default function WebsitePage() {
   return (
-    <Suspense fallback={<div className="p-8 text-sm text-gray-500">Loading...</div>}>
+    <Suspense fallback={<Skeleton />}>
       <WebsiteHome />
     </Suspense>
   );
@@ -111,9 +112,9 @@ const publishWebsite = async () => {
     }
   };
 
-  if (loading) return <div className="p-8 text-sm text-gray-500">Loading...</div>;
+  if (loading) return <Skeleton />;
   if (!user) return null;
-  if (!website && !error) return <div className="p-8 text-sm text-gray-500">Loading...</div>;
+  if (!website && !error) return <Skeleton />;
   if (error) return <DashboardShell websiteId={websiteId}><p className="text-red-600">{error}</p></DashboardShell>;
 
   const modules = [
@@ -169,12 +170,6 @@ const publishWebsite = async () => {
               <span aria-hidden="true" className="text-black"><ArrowRight size={16} /></span>
             </Link>
           ))}
-        </div>
-
-        <div className="mt-6 flex flex-wrap gap-2">
-          <Link href={`/pages/${websiteId}`} className={outline}><Icon name="Pages" />Manage pages</Link>
-          <Link href={`/navigation/${websiteId}`} className={outline}><Icon name="Navigation" />Edit navigation</Link>
-          <Link href={`/settings/${websiteId}`} className={outline}><Icon name="Site Settings" />Edit settings</Link>
         </div>
       </div>
     </DashboardShell>

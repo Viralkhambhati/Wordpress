@@ -1,4 +1,6 @@
 'use client';
+import Skeleton, { SkeletonList } from '@/components/Skeleton';
+import MobileNav from '@/components/MobileNav';
 import { LayoutDashboard, Home, Briefcase, Mail, Globe, CircleCheck, Pencil, Archive, PanelLeft, Plus } from 'lucide-react';
 
 import { useEffect, useRef, useState } from 'react';
@@ -47,7 +49,7 @@ function WebsiteList({ title, subtitle, items, empty }) {
               <div className="mt-2 flex gap-2">
                 <Link href={`/website/${w.id}`} className={action}>Manage</Link>
                 <Link href={`/builder/${w.id}`} className={action}>Edit</Link>
-                <a href={`/preview/${w.id}`} target="_blank" rel="noopener noreferrer" className={action}>Preview</a>
+                <a href={`/${w.slug}`} target="_blank" rel="noopener noreferrer" className={action}>Preview</a>
               </div>
             </li>
           ))}
@@ -62,6 +64,7 @@ export default function Dashboard() {
   const router = useRouter();
   const [websites, setWebsites] = useState([]);
   const [stats, setStats] = useState({});
+  const [loaded, setLoaded] = useState(false);
   const [query, setQuery] = useState('');
   const [sidebar, setSidebar] = useState(true);
   const [showCreate, setShowCreate] = useState(false);
@@ -72,7 +75,7 @@ export default function Dashboard() {
 
   useEffect(() => {
     if (!user) return;
-    api.websites.list().then(setWebsites);
+    api.websites.list().then(setWebsites).finally(() => setLoaded(true));
     api.websites.stats().then(setStats);
   }, [user]);
 
@@ -91,7 +94,7 @@ export default function Dashboard() {
     if (!loading && !user) router.replace('/login');
   }, [loading, user, router]);
 
-  if (loading || !user) return null;
+  if (loading || !user) return <Skeleton />;
 
   const createWebsite = async (e) => {
     e.preventDefault();
@@ -156,6 +159,12 @@ export default function Dashboard() {
       <div className="min-w-0 flex-1">
         <header className="flex items-center gap-4 border-b border-black/10 bg-white/60 px-5 py-3 backdrop-blur">
           <button type="button" onClick={() => setSidebar((v) => !v)} aria-label="Toggle sidebar" className="hidden rounded p-1 text-lg hover:bg-gray-100 md:block"><PanelLeft size={18} /></button>
+          <MobileNav>
+            <nav className="space-y-1">
+              {nav.map((item) => <Link key={item.href} href={item.href} className={`flex items-center gap-3 rounded-lg px-3 py-2 text-sm ${item.active ? 'bg-black text-white' : 'text-black hover:bg-gray-100'}`}>{item.icon}{item.label}</Link>)}
+            </nav>
+            <button type="button" onClick={handleSignOut} className="mt-4 px-3 py-2 text-sm text-gray-500">Sign out</button>
+          </MobileNav>
           <span className="text-sm font-medium">Dashboard</span>
           <div className="ml-auto flex w-full max-w-xs items-center gap-2 rounded-lg border border-black bg-white px-3 py-1.5 focus-within:border-black focus-within:ring-4 focus-within:ring-gray-100">
             <input ref={searchRef} value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search..." aria-label="Search websites" className="min-w-0 flex-1 bg-transparent text-sm outline-none" />
@@ -195,7 +204,7 @@ export default function Dashboard() {
             ))}
           </div>
 
-          <div className="mt-6 grid gap-4 lg:grid-cols-2">
+          {!loaded ? <SkeletonList rows={4} /> : <div className="mt-6 grid gap-4 lg:grid-cols-2">
             <WebsiteList
               title="My Websites"
               subtitle="Latest edits across all websites"
@@ -208,7 +217,7 @@ export default function Dashboard() {
               items={matches.filter((w) => statusOf(w) === 'published')}
               empty="No published websites to show."
             />
-          </div>
+          </div>}
         </main>
       </div>
     </div>

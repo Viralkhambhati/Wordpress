@@ -1,5 +1,7 @@
 'use client';
 
+import Skeleton from '@/components/Skeleton';
+import MobileNav from '@/components/MobileNav';
 import PublishSite from '@/components/PublishSite';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
@@ -40,7 +42,7 @@ function SidebarNav({ websiteId }) {
               const href = linkFor(item.href);
               const current = pathname === href || pathname.startsWith(`${href}/`);
               return (
-                <Link key={item.href} href={href} className={`flex items-center gap-2 rounded-lg px-2 py-2 text-sm ${current ? 'bg-indigo-50 font-medium text-[#5048E5]' : 'text-gray-600 hover:bg-gray-50'}`}>
+                <Link key={item.href} href={href} className={`flex items-center gap-2 rounded-lg px-2 py-2 text-sm ${current ? 'bg-black font-medium text-white' : 'text-gray-600 hover:bg-gray-50'}`}>
                   {item.label}
                 </Link>
               );
@@ -66,7 +68,7 @@ export default function DashboardShell({ websiteId, children }) {
     api.websites.list().then(setWebsites).catch(() => {});
   }, [user]);
 
-  if (loading) return <div className="p-8 text-sm text-gray-500">Loading...</div>;
+  if (loading) return <Skeleton />;
   if (!user) return null;
 
   const active = websites.find((w) => String(w.id) === String(websiteId));
@@ -76,7 +78,7 @@ export default function DashboardShell({ websiteId, children }) {
     <div className="min-h-screen bg-gray-50">
       <div className="flex">
         <aside className="sticky top-0 hidden h-screen w-60 shrink-0 flex-col border-r border-gray-200 bg-white p-4 md:flex">
-          <Link href="/dashboard" className="text-xl font-extrabold tracking-tight text-[#5048E5]">CMS Builder.</Link>
+          <Link href="/dashboard" className="text-xl font-extrabold tracking-tight text-black">CMS Builder.</Link>
           <p className="mt-4 px-1 text-xs font-semibold uppercase tracking-wider text-gray-400">Website</p>
           <Link href={`/website/${websiteId}`} className="mt-1 rounded-lg px-2 py-2 hover:bg-gray-50">
             <p className="truncate text-sm font-medium text-gray-900">{active?.name || `Website ${websiteId}`}</p>
@@ -99,8 +101,14 @@ export default function DashboardShell({ websiteId, children }) {
 
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-3 border-b border-gray-200 bg-white px-4 py-3 md:hidden">
-            <Link href="/dashboard" className="text-lg font-extrabold text-[#5048E5]">CMS.</Link>
-            <select defaultValue={String(websiteId)} className="ml-auto rounded-md border border-gray-200 px-2 py-1 text-sm" onChange={(e) => (window.location.href = `/website/${e.target.value}`)}>
+            <MobileNav>
+              <Link href={`/website/${websiteId}`} className="mt-2 block truncate rounded-lg bg-black px-3 py-2 font-medium text-white">{active?.name || `Website ${websiteId}`}</Link>
+              <Suspense fallback={null}><SidebarNav websiteId={websiteId} /></Suspense>
+              <a href={`/preview/${websiteId}`} target="_blank" rel="noopener noreferrer" className="mt-4 block rounded-lg border px-3 py-2 text-sm">Preview website</a>
+              <Link href="/dashboard" className="mt-2 block px-3 py-2 text-sm text-gray-500">Back to dashboard</Link>
+            </MobileNav>
+            <Link href="/dashboard" className="text-lg font-extrabold text-black">CMS.</Link>
+            <select defaultValue={String(websiteId)} className="ml-auto rounded-md border border-black bg-black px-2 py-1 text-sm text-white" onChange={(e) => (window.location.href = `/website/${e.target.value}`)}>
               {websites.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}
             </select>
           </div>

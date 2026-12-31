@@ -1,5 +1,7 @@
 'use client';
 
+import Skeleton from '@/components/Skeleton';
+import MobileNav from '@/components/MobileNav';
 import { useAuth } from '@/context/AuthContext';
 import { useEffect } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
@@ -12,10 +14,11 @@ export default function AdminLayout({ children }) {
   useEffect(() => {
     if (!loading && !isAdmin) router.push('/login');
   }, [loading, isAdmin, router]);
-  if (loading || !user) return null;
+  if (loading || !user) return <Skeleton />;
+  const links = [['', 'Dashboard'], ['/users', 'Users'], ['/services', 'Services'], ['/subscribers', 'Subscribers'], ['/templates', 'Templates'], ['/settings', 'Settings']];
   return (
     <div className="flex h-screen overflow-hidden">
-      <aside className="w-64 border-r bg-white">
+      <aside className="hidden w-64 border-r bg-white md:block">
         <div className="p-6">
           <div className="font-bold text-xl text-black mb-6">Admin</div>
           <nav>
@@ -34,7 +37,12 @@ export default function AdminLayout({ children }) {
           </nav>
         </div>
       </aside>
-      <div className="flex-1 overflow-y-auto bg-gray-50 p-8">{children}</div>
+      <div className="min-w-0 flex-1 overflow-y-auto bg-gray-50 p-4 md:p-8">
+        <div className="mb-3">
+          <MobileNav>{links.map(([path, label]) => <Link key={label} href={`/admin${path}`} className="block rounded px-4 py-2 text-sm">{label}</Link>)}</MobileNav>
+        </div>
+        {children}
+      </div>
     </div>
   );
 }

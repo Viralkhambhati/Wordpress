@@ -1,4 +1,5 @@
 'use client';
+import Skeleton from '@/components/Skeleton';
 import { Plus } from 'lucide-react';
 
 import { useEffect, useState } from 'react';
@@ -67,7 +68,7 @@ export default function AdminTemplates() {
         {error && <div role="alert" className="mt-4 rounded-xl border border-red-100 bg-red-50 p-3 text-sm text-red-700">{error}</div>}
 
         <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {loading && <p className="text-sm text-gray-500">Loading...</p>}
+          {loading && <Skeleton />}
           {!loading && !error && templates.length === 0 && (
             <p className="col-span-full rounded-2xl border border-dashed border-indigo-200 bg-white p-8 text-center text-sm text-gray-500">No templates yet. Add your first one above.</p>
           )}

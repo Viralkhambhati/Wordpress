@@ -3,7 +3,7 @@
     import { useEffect, useState } from 'react';
     import { link } from './Chrome';
     import Element from './Element';
-import { rich } from './rich';
+import { rich, richMark } from './rich';
     import { ELEMENTS, LAYOUTS } from './elements';
 import { ICONS } from './icons';
 import { fontImport, fontStack } from '@/lib/fonts';
@@ -85,11 +85,9 @@ const contentStyle = {
     }
 
     function Heading({ c, size }) {
-    const words = c.highlight?.trim();
-    const parts = words ? c.heading.split(words) : [c.heading];
     return (
         <h2 style={{ fontSize: size, fontWeight: c.bold ? 700 : 400, fontStyle: c.italic ? 'italic' : 'normal', whiteSpace: 'pre-line', lineHeight: 1.15, marginBottom: 16 }}>
-        {parts.map((p, i) => <span key={i}>{i > 0 && <mark style={{ background: 'linear-gradient(transparent 70%, #fcd58a 70%)', color: 'inherit' }}>{words}</mark>}{rich(p)}</span>)}
+        {richMark(c.heading, c.highlight)}
         </h2>
     );
     }
@@ -143,6 +141,7 @@ export default function Section({ section, device, websiteId, wrap, framed }) {
     const collapsed = !!dd.collapsed;
     const sz = getSize(dd, screen);
     const data = Object.fromEntries((aa.attrs || []).filter((a) => a.n).map((a) => [`data-${a.n.toLowerCase().replace(/[^a-z0-9-]/g, '')}`, a.v]));
+    if (!wrap && aa.anim && aa.anim !== 'none') Object.assign(data, { 'data-anim': aa.anim, 'data-anim-duration': aa.animDuration, 'data-anim-delay': aa.animDelay });
     const hasImage = dd.bg === 'image' && !!dd.bgImage;
     const background = dd.bg === 'color' ? dd.bgColor : 'transparent';
     const effect = hasImage ? dd.overlay : '';

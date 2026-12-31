@@ -1,5 +1,7 @@
 'use client';
 
+import { SkeletonList } from '@/components/Skeleton';
+import Skeleton from '@/components/Skeleton';
 import { Suspense, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
@@ -7,6 +9,7 @@ import { useAuth } from '@/context/AuthContext';
 import { api } from '@/lib/api';
 import { useDialog } from '@/components/Dialog';
 import DashboardShell from '@/components/DashboardShell';
+import { useToast } from '@/components/Toast';
 
 
 const slugify = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
@@ -39,7 +42,7 @@ const small = 'inline-flex items-center gap-2 rounded-lg border border-black bg-
 
 export default function PagesPage() {
   return (
-    <Suspense fallback={<div className="p-8 text-sm text-gray-500">Loading...</div>}>
+    <Suspense fallback={<Skeleton />}>
       <Pages />
     </Suspense>
   );
@@ -49,7 +52,8 @@ function Pages() {
   const { user, loading } = useAuth();
   const params = useParams();
   const websiteId = params.websiteId;
-  const [pages, setPages] = useState([]);
+  const toast = useToast();
+  const [pages, setPages] = useState(null);
   const [form, setForm] = useState(null);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -97,6 +101,7 @@ function Pages() {
       }
       setForm(null);
       setNotice('Page saved.');
+      toast('Page saved.', 'success');
       await load();
     } catch (e) {
       setError(e.message);
@@ -202,7 +207,7 @@ function Pages() {
           </div>
         )}
 
-        {pages.length === 0 ? (
+        {!pages ? (error ? null : <SkeletonList rows={4} />) : pages.length === 0 ? (
           <div className={`${card} p-10 text-center`}>
             <p className="text-gray-600">No pages yet. Create your first page to get started.</p>
             <button type="button" onClick={openNew} className={`${primary} mt-4`}><Icon name="plus" />New page</button>

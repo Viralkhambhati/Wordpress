@@ -1,9 +1,11 @@
 'use client';
+import Skeleton from '@/components/Skeleton';
 import { Sparkles } from 'lucide-react';
 
 import { useEffect, useState } from 'react';
 import { api } from '@/lib/api';
 import { useDialog } from '@/components/Dialog';
+import { useToast } from '@/components/Toast';
 
 const field = 'w-full rounded-lg border border-black bg-white px-3 py-2 text-sm text-black';
 
@@ -15,6 +17,7 @@ export default function AdminServices() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  const toast = useToast();
   const [editing, setEditing] = useState(null);
 
   useEffect(() => {
@@ -36,6 +39,7 @@ export default function AdminServices() {
       const saved = editing ? await api.admin.updateService(editing, body) : await api.admin.createService(body);
       setServices((list) => (editing ? list.map((x) => (x.id === editing ? saved : x)) : [...list, saved]));
       reset();
+      toast('Service saved.', 'success');
     } catch (err) {
       setError(err.message);
     } finally {
@@ -75,7 +79,7 @@ export default function AdminServices() {
         {error && <div role="alert" className="mt-4 rounded-xl border border-black bg-white p-3 text-sm text-black">{error}</div>}
 
         <div className="mt-6 space-y-3">
-          {loading && <p className="text-sm text-black">Loading...</p>}
+          {loading && <Skeleton />}
           {!loading && !error && services.length === 0 && (
             <p className="rounded-xl border border-dashed border-black bg-white p-8 text-center text-sm text-black">No services yet. Add your first one above.</p>
           )}

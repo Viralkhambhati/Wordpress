@@ -13,11 +13,11 @@ export function link(url, websiteId) {
 }
 
 export const EMPTY = {
-  logo: '', alt: '', links: [],
+  logo: '', alt: '', links: [], colors: { bg: '#ffffff', text: '#111827' },
   primary: { text: 'Register Interest', url: null, type: 'filled', newTab: false },
   secondary: { text: 'Login', url: null, type: 'dark', newTab: false },
   news: { show: true, heading: 'Subscribe to our newsletter', text: 'Get updates in your inbox.', placeholder: "What's your e-mail?" },
-  footer: { logo: '', alt: '', address: '', company: '', country: '', copyright: 'All rights reserved.', year: '2026', legal: '' },
+  footer: { logo: '', alt: '', address: '', company: '', country: '', copyright: 'All rights reserved.', year: '2026', legal: '', links: [] },
 };
 export const TYPES = { filled: 'bg-black text-white', dark: 'bg-gray-900 text-white', outline: 'border border-black', text: 'underline' };
 const tab = (on) => (on ? { target: '_blank', rel: 'noreferrer' } : {});
@@ -46,8 +46,12 @@ export function SiteHeader({ chrome, name, navigation = [], websiteId }) {
   const [open, setOpen] = useState(false);
   const links = chrome.menus?.main?.length ? chrome.menus.main : chrome.links.length ? chrome.links : navigation;
   const mobile = chrome.menus?.mobile?.length ? chrome.menus.mobile : links;
+  const hex = (v, d) => (/^#[0-9a-f]{3,8}$/i.test(v) ? v : d);
+  const bg = hex(chrome.colors?.bg, '#ffffff');
+  const color = hex(chrome.colors?.text, '#111827');
   return (
-    <header className="@container relative z-30 flex flex-wrap items-center justify-between gap-4 border-b border-black bg-white px-6 py-4 text-gray-900">
+    <header className="@container relative z-30 flex flex-wrap items-center justify-between gap-4 border-b border-black px-6 py-4 cms-header" style={{ background: bg, color }}>
+      <style>{`.site .cms-header a:not(.cms-btn){color:${color}}.site .cms-header ul ul a:not(.cms-btn){color:#111827}`}</style>
       <a href={link('/', websiteId)}>{chrome.logo ? <img src={chrome.logo} alt={chrome.alt || name} className="max-h-11" /> : <b className="text-xl">{name}</b>}</a>
       <nav className="hidden text-sm @min-[768px]:block"><Menu items={links} websiteId={websiteId} /></nav>
       <button type="button" className="@min-[768px]:hidden" aria-label="Menu" onClick={() => setOpen(!open)}><MenuIcon size={22} /></button>
@@ -93,6 +97,11 @@ export function SiteFooter({ chrome, name, websiteId, base = websiteId }) {
           {f.country && <p>Registered in {f.country}</p>}
         </div>
       </div>
+      {f.links?.some((l) => l.label) && (
+        <nav className="mx-auto mt-6 flex max-w-5xl flex-wrap gap-5">
+          {f.links.filter((l) => l.label).map((l, i) => <a key={i} href={link(l.url, base)} {...tab(l.newTab)} style={{ color: 'inherit' }}>{l.label}</a>)}
+        </nav>
+      )}
       {chrome.menus?.footer?.length > 0 && <nav className="mx-auto mt-6 max-w-5xl"><Menu items={chrome.menus.footer} websiteId={base} stack /></nav>}
       <div className="mx-auto mt-6 max-w-5xl border-t border-white/10 pt-4">
         <p>© {f.year} {name}. {f.copyright}</p>

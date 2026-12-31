@@ -1,11 +1,12 @@
 'use client';
 
+import Skeleton from '@/components/Skeleton';
 import { Suspense, useEffect, useState } from 'react';
 import { useParams } from 'next/navigation';
 import Link from 'next/link';
 import DashboardShell from '@/components/DashboardShell';
 import { api } from '@/lib/api';
-import { DEFAULTS, FONTS, withDefaults, themeCss } from '@/components/theme';
+import { DEFAULTS, FONTS, withDefaults, themeCss, gradientColors } from '@/components/theme';
 
 const input = 'w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm';
 const btn = 'rounded-lg border border-black bg-white px-3 py-2 text-sm text-black hover:bg-gray-100';
@@ -40,7 +41,7 @@ function ColorField({ label, value, fallback, onChange }) {
 }
 
 export default function GlobalStylesPage() {
-  return <Suspense fallback={<p className="p-8">Loading...</p>}><Editor /></Suspense>;
+  return <Suspense fallback={<Skeleton />}><Editor /></Suspense>;
 }
 
 function Editor() {
@@ -121,9 +122,14 @@ function Editor() {
             <div className="flex flex-wrap items-center gap-2 text-sm">
               <label className="flex items-center gap-2"><input type="checkbox" checked={!!g.gradient.enabled} onChange={(e) => change({ gradient: { ...g.gradient, enabled: e.target.checked } })} /> Gradient background</label>
               <select className={btn} value={g.gradient.type} onChange={(e) => change({ gradient: { ...g.gradient, type: e.target.value } })}><option>linear</option><option>radial</option></select>
-              <input type="color" value={g.gradient.color1} onChange={(e) => change({ gradient: { ...g.gradient, color1: e.target.value } })} />
-              <input type="color" value={g.gradient.color2} onChange={(e) => change({ gradient: { ...g.gradient, color2: e.target.value } })} />
-              <button type="button" className={btn} onClick={() => change({ gradient: { ...g.gradient, enabled: true } })}>Apply</button>
+              {gradientColors(g.gradient).map((value, i, all) => (
+                <span key={i} className="flex items-center gap-1">
+                  <input type="color" aria-label={`Gradient colour ${i + 1}`} value={value} onChange={(e) => change({ gradient: { ...g.gradient, colors: all.map((v, j) => (j === i ? e.target.value : v)) } })} />
+                  {all.length > 2 && <button type="button" aria-label={`Remove colour ${i + 1}`} onClick={() => change({ gradient: { ...g.gradient, colors: all.filter((_, j) => j !== i) } })}>×</button>}
+                </span>
+              ))}
+              {gradientColors(g.gradient).length < 10 && <button type="button" className={btn} onClick={() => change({ gradient: { ...g.gradient, colors: [...gradientColors(g.gradient), '#6366f1'] } })}>+ Colour</button>}
+              {/* <button type="button" className={btn} onClick={() => change({ gradient: { ...g.gradient, enabled: true } })}>Apply</button> */}
             </div>
             <div className="flex flex-wrap items-center gap-2 text-sm mt-4 pt-4 border-t border-gray-100">
               <span>Button style</span>

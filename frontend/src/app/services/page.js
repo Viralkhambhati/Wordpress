@@ -1,5 +1,6 @@
 'use client';
 
+import Skeleton from '@/components/Skeleton';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import SiteNav from '@/components/SiteNav';
@@ -20,7 +21,7 @@ export default function Services() {
         <h1 className="text-4xl font-bold tracking-tight sm:text-6xl">Services</h1>
         <p className="mt-3 max-w-xl">Choose a service and send us a message about it.</p>
         {error && <p role="alert" className="mt-8 border-l-4 border-black pl-4">{error}</p>}
-        {!error && !services && <p className="mt-8">Loading...</p>}
+        {!error && !services && <Skeleton />}
         {services?.length === 0 && <p className="mt-8 border border-dashed border-black p-10 text-center">No services have been added yet.</p>}
         <ul className="mt-10 border-t border-black">
           {services?.map((s) => (

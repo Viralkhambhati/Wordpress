@@ -1,5 +1,6 @@
 'use client';
 
+import Skeleton from '@/components/Skeleton';
 import { Suspense, useEffect, useState } from 'react';
 import { notFound, useParams } from 'next/navigation';
 import PublicSite from '@/components/PublicSite';
@@ -19,13 +20,13 @@ function Preview({ websiteId, slug }) {
   }, [websiteId, slug]);
 
   if (missing) return notFound();
-  if (!data) return <div className="p-8 text-sm text-gray-500">Loading website...</div>;
+  if (!data) return <Skeleton />;
   return <PublicSite data={data} />;
 }
 
 export default function PreviewPage() {
   return (
-    <Suspense fallback={<div className="p-8 text-sm text-gray-500">Loading...</div>}>
+    <Suspense fallback={<Skeleton />}>
       <PreviewPageContent />
     </Suspense>
   );

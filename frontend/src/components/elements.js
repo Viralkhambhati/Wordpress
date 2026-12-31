@@ -58,5 +58,6 @@ export const ELEMENTS = {
   svg: d('Advanced', 'SVG', { code: '<svg xmlns="http://www.w3.org/2000/svg" width="80" height="80"><circle cx="40" cy="40" r="35"/></svg>' }),
   code: d('Advanced', 'Code Block', { code: 'console.log("hi")' }),
   api: d('Advanced', 'API / Dynamic Data', { url: '', path: '', field: 'title' }),
+  qr: d('Advanced', 'QR Code', { url: '', size: '200' }),
 };
 export const LAYOUTS = ['box', 'container', 'inner', 'row', 'columns', 'grid', 'flex', 'stack', 'overlay', 'form'];

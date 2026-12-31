@@ -1,5 +1,6 @@
 'use client';
 
+import Skeleton from '@/components/Skeleton';
 import { useEffect, useState } from 'react';
 import { useParams } from 'next/navigation';
 import PublicSite from './PublicSite';
@@ -29,6 +30,6 @@ export default function LiveSite() {
       {slug && <a href={`/${siteSlug}`} style={{ background: '#4f46e5', color: '#fff', padding: '10px 24px', borderRadius: 8 }}>Go to home page</a>}
     </main>
   );
-  if (!data) return <p className="p-10 text-gray-500">Loading...</p>;
+  if (!data) return <Skeleton />;
   return <PublicSite data={{ ...data, base: `/${siteSlug}` }} />;
 }

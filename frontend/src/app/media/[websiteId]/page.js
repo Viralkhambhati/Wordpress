@@ -1,4 +1,5 @@
 'use client';
+import Skeleton from '@/components/Skeleton';
 import { Check } from 'lucide-react';
 
 import { Suspense, useEffect, useMemo, useState } from 'react';
@@ -42,7 +43,7 @@ function Icon({ name, size = 15 }) {
 
 export default function MediaLibraryPage() {
   return (
-    <Suspense fallback={<div className="p-8 text-sm text-gray-500">Loading...</div>}>
+    <Suspense fallback={<Skeleton />}>
       <MediaLibrary />
     </Suspense>
   );

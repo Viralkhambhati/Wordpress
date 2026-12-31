@@ -1,4 +1,5 @@
 'use client';
+import Skeleton from '@/components/Skeleton';
 import { GripVertical, ArrowLeft, ArrowRight, Trash2, Plus } from 'lucide-react';
 
 import { Suspense, useEffect, useState } from 'react';
@@ -6,6 +7,7 @@ import { useParams } from 'next/navigation';
 import DashboardShell from '@/components/DashboardShell';
 import { api } from '@/lib/api';
 import { useDialog } from '@/components/Dialog';
+import { useToast } from '@/components/Toast';
 import { pageOf, toPage } from '@/lib/links';
 
 const MENUS = { main: 'Main Navigation', mobile: 'Mobile Menu', footer: 'Footer Menu' };
@@ -16,12 +18,13 @@ const fix = (list) => list.reduce((out, it) => [...out, { ...it, depth: Math.max
 const blockEnd = (list, i) => { let j = i + 1; while (j < list.length && list[j].depth > list[i].depth) j++; return j; };
 
 export default function NavigationPage() {
-  return <Suspense fallback={<p className="p-8">Loading...</p>}><Editor /></Suspense>;
+  return <Suspense fallback={<Skeleton />}><Editor /></Suspense>;
 }
 
 function Editor() {
   const { websiteId } = useParams();
   const dialog = useDialog();
+  const toast = useToast();
   const [menus, setMenus] = useState(null);
   const [key, setKey] = useState('main');
   const [pages, setPages] = useState([]);
@@ -72,6 +75,7 @@ function Editor() {
     try {
       await api.websites.updateGlobalStyles(websiteId, { menus });
       setStatus('Saved');
+      toast('Navigation saved.', 'success');
     } catch (e) { setStatus(e.message); }
   }
 

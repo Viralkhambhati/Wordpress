@@ -8,11 +8,13 @@ export const DEFAULTS = {
 export const FONTS = ['Inter', 'Roboto', 'Poppins', 'Lato', 'Montserrat', 'DM Sans', 'Playfair Display', 'Arial', 'Georgia'];
 export const withDefaults = (g = {}) => ({ ...DEFAULTS, ...g, gradient: { ...DEFAULTS.gradient, ...(g && g.gradient) }, heading: { ...DEFAULTS.heading, ...(g && g.heading) }, body: { ...DEFAULTS.body, ...(g && g.body) }, button: { ...DEFAULTS.button, ...(g && g.button) } });
 
+export const gradientColors = (g) => (g.colors?.length > 1 ? g.colors : [g.color1, g.color2]);
+
 // device: the builder forces a screen size; live pages use media queries
 export function themeCss(g, device) {
   const { heading: h, body: b, button: x, ...c } = withDefaults(g);
   const grad = (g && g.gradient) || DEFAULTS.gradient;
-  const bg = grad.enabled ? `${grad.type}-gradient(${grad.color1}, ${grad.color2})` : c.background;
+  const bg = grad.enabled ? `${grad.type}-gradient(${gradientColors(grad).join(', ')})` : c.background;
   const btnType = x.type === 'filled' ? `background:${x.background};color:${x.color}` : x.type === 'dark' ? 'background:#111827;color:#fff' : x.type === 'outline' ? `background:transparent;color:${x.color};border:1px solid currentColor` : `background:transparent;color:${x.color};text-decoration:underline`;
   const google = [...new Set([h.fontFamily, b.fontFamily])].filter((f) => !['Arial', 'Georgia'].includes(f) && FONTS.includes(f));
   return `${google.length ? `@import url('https://fonts.googleapis.com/css2?${google.map((f) => `family=${f.replace(/ /g, '+')}:wght@400;500;600;700;800;900`).join('&')}&display=swap');` : ''}

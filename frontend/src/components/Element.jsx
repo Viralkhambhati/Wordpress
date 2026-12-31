@@ -169,6 +169,15 @@ export default function Element({ kind, c, id, websiteId }) {
     case 'svg': return <img alt="" src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(c.code)}`} />;
     case 'code': return <pre style={{ ...card, overflowX: 'auto' }}><code>{c.code}</code></pre>;
     case 'api': return <ApiList key={id} url={c.url} path={c.path} field={c.field} />;
+    case 'qr': {
+      const qrUrl = c.url ? `https://api.qrserver.com/v1/create-qr-code/?data=${encodeURIComponent(c.url)}&size=${Number(c.size) || 200}x${Number(c.size) || 200}` : null;
+      return (
+        <div style={{ ...card, textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 10 }}>
+          {qrUrl ? <img src={qrUrl} alt="QR Code" style={{ width: Number(c.size) || 200, height: Number(c.size) || 200 }} /> : <p style={card}>Enter a URL to generate QR code</p>}
+          <p style={{ margin: 0, fontSize: '0.85em', color: '#666' }}>{c.url || 'URL'}</p>
+        </div>
+      );
+    }
     default: return null;
   }
 }

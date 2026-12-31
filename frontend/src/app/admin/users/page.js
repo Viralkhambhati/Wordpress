@@ -38,7 +38,7 @@ export default function AdminUsers() {
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
             <h1 className="text-3xl font-semibold tracking-tight text-black">Users</h1>
-            <p className="mt-1 text-black">{loading ? 'Loading...' : `${users.length} total`}</p>
+            <p className="mt-1 text-black">{loading ? <span className="inline-block h-4 w-20 animate-pulse rounded bg-gray-200" /> : `${users.length} total`}</p>
           </div>
           <input type="search" aria-label="Search users" placeholder="Search users..." value={query} onChange={(e) => setQuery(e.target.value)} className="w-full max-w-xs rounded-xl border border-black bg-white px-4 py-2.5 text-sm outline-none focus:ring-2 focus:ring-black" />
         </div>
