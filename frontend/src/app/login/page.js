@@ -1,4 +1,5 @@
 'use client';
+import { Sparkles } from 'lucide-react';
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
@@ -45,7 +46,7 @@ export default function Login() {
           <div className="w-full max-w-md overflow-hidden rounded-3xl border border-indigo-100 bg-white shadow-2xl shadow-indigo-200/60">
             <div aria-hidden="true" className="h-1.5 bg-gradient-to-r from-[#5048E5] via-[#A855F7] to-[#38BDF8]" />
             <div className="p-7 sm:p-10">
-              <div aria-hidden="true" className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-[#5048E5] to-[#8B5CF6] text-2xl text-white shadow-lg shadow-indigo-300">✦</div>
+              <div aria-hidden="true" className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-[#5048E5] to-[#8B5CF6] text-2xl text-white shadow-lg shadow-indigo-300"><Sparkles size={24} aria-hidden="true" /></div>
               <h2 className="mt-5 text-center text-3xl font-semibold tracking-tight text-gray-950">Sign in</h2>
               <p className="mb-7 mt-2 text-center text-sm text-gray-500">Welcome back. Continue building your website.</p>
               {error && <div role="alert" className="mb-4 rounded-xl border border-red-100 bg-red-50 p-3 text-sm text-red-700">{error}</div>}

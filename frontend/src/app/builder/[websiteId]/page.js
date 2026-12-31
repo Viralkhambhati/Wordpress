@@ -8,9 +8,11 @@ import { api } from '@/lib/api';
 import { SiteFrame, renderElement } from '@/components/PublicSite';
 import { useDialog } from '@/components/Dialog';
 import { themeCss } from '@/components/theme';
-import Section, { KINDS, SIZES, createSection, getSize, setSize, boxStyle, WRAPS } from '@/components/Sections';
+import Section, { KINDS, createSection, getSize, setSize, boxStyle, WRAPS } from '@/components/Sections';
 import { ListField, OPTIONS } from '@/components/ContentFields';
-import { Type, FormInput, Image as ImageIcon, Layout, Sparkles, Code, Briefcase, MousePointerClick, Layers } from 'lucide-react';
+import { Type, FormInput, Image as ImageIcon, Layout, Sparkles, Code, Briefcase, MousePointerClick, Layers, Plus, Square, FileText, Palette, Settings, SlidersHorizontal, Search, Globe, LayoutTemplate, Monitor, Tablet, Smartphone, Move, Lock, LockOpen, Copy, Trash2, ArrowUp, ArrowDown, ArrowLeft, Eye, EyeOff, GripVertical, Undo2, Redo2, Save, Columns2 } from 'lucide-react';
+import IconPicker from '@/components/IconPicker';
+import DesignPanel from '@/components/DesignPanel';
 import RichField from '@/components/RichField';
 
 const input = 'w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm text-gray-900';
@@ -23,10 +25,12 @@ const edit = (list, id, fn) => (list || []).flatMap((s, i) => (s.id === id ? fn(
 const reId = (s) => ({ ...s, id: crypto.randomUUID(), ...(s.children && { children: s.children.map(reId) }) });
 const slugify = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
 
+const TAB_ICONS = { add: Plus, layers: Layers, section: Square, page: FileText, content: Type, design: Palette, advanced: Settings, general: SlidersHorizontal, seo: Search, website: Globe, structure: LayoutTemplate, desktop: Monitor, tablet: Tablet, mobile: Smartphone };
+
 function Tabs({ items, value, onChange }) {
   return (
     <div className="flex gap-1 rounded-xl bg-gray-100 p-1">
-      {items.map((t) => <button key={t} type="button" onClick={() => onChange(t)} className={`flex-1 rounded-lg px-3 py-1.5 text-sm capitalize ${value === t ? 'bg-white font-medium shadow-sm' : 'text-gray-500'}`}>{t}</button>)}
+      {items.map((t) => { const Icon = TAB_ICONS[t]; return <button key={t} type="button" onClick={() => onChange(t)} className={`flex flex-1 items-center justify-center gap-1.5 rounded-lg px-3 py-1.5 text-sm capitalize ${value === t ? 'bg-white font-medium shadow-sm' : 'text-gray-500'}`}>{Icon && <Icon size={15} aria-hidden="true" />}{t}</button>; })}
     </div>
   );
 }
@@ -330,12 +334,12 @@ function Builder() {
     const applySize = (patch) => update(s.id, { design: setSize(s.design, device, patch) });
     return (
       <div className="absolute bottom-full left-0 z-40 mb-2 flex w-max max-w-xl flex-wrap items-center gap-1 rounded-lg border border-blue-200 bg-white px-2 py-1.5 text-sm text-gray-900 shadow-xl" style={{ zoom: 1 / scale }}>
-        <button type="button" title="Move" className="rounded px-2 py-1 text-xs hover:bg-blue-50" onPointerDown={(e) => startMove(e, s)}>↔ Move</button>
+        <button type="button" title="Move" className="rounded px-2 py-1 text-xs hover:bg-blue-50" onPointerDown={(e) => startMove(e, s)}><Move size={14} className="inline align-[-2px]" aria-hidden="true" /> Move</button>
         <label className="flex items-center gap-1 text-xs"><input type="checkbox" checked={!!s.design?.aspect} onChange={(e) => update(s.id, { design: { ...s.design, aspect: e.target.checked } })} />Ratio</label>
         <button type="button" title="Reset size" className="rounded px-2 py-1 text-xs hover:bg-blue-50" onClick={() => applySize({ width: '', height: '', marginLeft: 0 })}>Reset size</button>
-        <button type="button" title={s.locked ? 'Unlock' : 'Lock'} onClick={() => update(s.id, { locked: !s.locked })} className={`rounded px-2 py-1 text-xs ${s.locked ? 'bg-amber-100 text-amber-800' : 'hover:bg-blue-50'}`}>{s.locked ? '🔓 Unlock' : '🔒 Lock'}</button>
-        <button type="button" title="Duplicate" onClick={() => duplicate(s)} className="rounded px-2 py-1 text-xs hover:bg-blue-50">⧉ Duplicate</button>
-        <button type="button" title="Delete" onClick={() => removeSection(s.id)} className="rounded px-2 py-1 text-xs hover:bg-red-50 text-red-600">🗑 Delete</button>
+        <button type="button" title={s.locked ? 'Unlock' : 'Lock'} onClick={() => update(s.id, { locked: !s.locked })} className={`rounded px-2 py-1 text-xs ${s.locked ? 'bg-amber-100 text-amber-800' : 'hover:bg-blue-50'}`}>{s.locked ? <><LockOpen size={14} className="inline" /> Unlock</> : <><Lock size={14} className="inline" /> Lock</>}</button>
+        <button type="button" title="Duplicate" onClick={() => duplicate(s)} className="rounded px-2 py-1 text-xs hover:bg-blue-50"><Copy size={14} className="inline align-[-2px]" aria-hidden="true" /> Duplicate</button>
+        <button type="button" title="Delete" onClick={() => removeSection(s.id)} className="rounded px-2 py-1 text-xs hover:bg-red-50 text-red-600"><Trash2 size={14} className="inline align-[-2px]" aria-hidden="true" /> Delete</button>
       </div>
     );
   };
@@ -389,7 +393,7 @@ function Builder() {
   const footerFrame = (node) => <div className="pointer-events-none">{node}</div>;
   const actions = (s) => (
     <span className="flex gap-1 text-gray-700">
-      {[['↑', 'Move up', () => setSections(shift(sections, s.id, -1))], ['↓', 'Move down', () => setSections(shift(sections, s.id, 1))], ['⧉', 'Duplicate', () => duplicate(s)], [s.hidden ? '🙈' : '👁', 'Show or hide', () => update(s.id, { hidden: !s.hidden })], ['🗑', 'Delete', () => removeSection(s.id)]].map(([icon, title, run]) => (
+      {[[<ArrowUp size={14} />, 'Move up', () => setSections(shift(sections, s.id, -1))], [<ArrowDown size={14} />, 'Move down', () => setSections(shift(sections, s.id, 1))], [<Copy size={14} />, 'Duplicate', () => duplicate(s)], [s.hidden ? <EyeOff size={14} /> : <Eye size={14} />, 'Show or hide', () => update(s.id, { hidden: !s.hidden })], [<Trash2 size={14} />, 'Delete', () => removeSection(s.id)]].map(([icon, title, run]) => (
         <button key={title} type="button" title={title} onClick={(e) => { e.stopPropagation(); run(); }} className="rounded bg-white px-1.5 shadow-sm">{icon}</button>
       ))}
     </span>
@@ -411,14 +415,14 @@ function Builder() {
     const px = (v) => (/^\d+(\.\d+)?$/.test(v) ? `${v}px` : v);
     const style = { ...(inWrap ? { width: '100%' } : boxStyle(live.design, device)), ...(size.minWidth && { minWidth: px(size.minWidth) }), ...(size.maxWidth && { maxWidth: `min(100%, ${px(size.maxWidth)})` }), ...(dragging && { transform: `translate(${delta.dx}px, ${delta.dy}px)`, zIndex: 50 }) };
     return (
-      <div key={s.id} data-section-id={s.id} data-parent-id={parentId} className={`relative ${selectedHere ? 'ring-2 ring-blue-500' : ''}`} style={style}
+      <div key={s.id} data-section-id={s.id} data-parent-id={parentId} className={`relative flow-root ${selectedHere ? 'ring-2 ring-blue-500' : ''}`} style={style}
         onPointerEnter={() => setHoverId(s.id)} onPointerLeave={() => setHoverId((h) => (h === s.id ? null : h))}
         onClickCapture={(e) => { if (e.target.closest('a')) e.preventDefault(); }}
         onClick={() => select(s.id)}>
         {selectedHere && toolbar(s)}
         {resizeHandles(s)}
         {(!s.locked && (selectedHere || hoverId === s.id)) && (
-          <div className="absolute -left-3 -top-3 z-30 flex h-6 w-6 cursor-grab items-center justify-center rounded-md bg-blue-600 text-xs text-white shadow-md select-none" style={{ touchAction: 'none' }} onPointerDown={(e) => startMove(e, s)} title="Drag to move">⠿</div>
+          <div className="absolute -left-3 -top-3 z-30 flex h-6 w-6 cursor-grab items-center justify-center rounded-md bg-blue-600 text-xs text-white shadow-md select-none" style={{ touchAction: 'none' }} onPointerDown={(e) => startMove(e, s)} title="Drag to move"><GripVertical size={14} /></div>
         )}
         {node}
       </div>
@@ -460,7 +464,7 @@ function Builder() {
     <div className="flex h-screen flex-col bg-white text-gray-900">
       <header className="flex items-center justify-between gap-3 border-b px-5 py-3">
         <div className="flex items-center gap-5">
-          <Link href={`/pages/${websiteId}`} onClick={(e) => { e.preventDefault(); leave(`/pages/${websiteId}`); }}>← Pages</Link>
+          <Link href={`/pages/${websiteId}`} onClick={(e) => { e.preventDefault(); leave(`/pages/${websiteId}`); }}><ArrowLeft size={16} className="inline align-[-2px]" aria-hidden="true" /> Pages</Link>
           <div>
             <p className="font-semibold">{meta.title} <span className={`ml-2 rounded-full border px-2 text-xs ${page.status === 'published' ? 'border-green-200 bg-green-50 text-green-700' : 'text-gray-500'}`}>{page.status}</span></p>
             <p className="text-sm text-gray-500">/{meta.slug}</p>
@@ -468,10 +472,10 @@ function Builder() {
         </div>
         <div className="flex items-center gap-2">
           <Tabs items={Object.keys(WIDTHS)} value={device} onChange={setDevice} />
-          <button type="button" className={btn} disabled={!hist.i} onClick={() => setHist((h) => ({ ...h, i: h.i - 1 }))}>↶</button>
-          <button type="button" className={btn} disabled={hist.i === hist.list.length - 1} onClick={() => setHist((h) => ({ ...h, i: h.i + 1 }))}>↷</button>
-          <button type="button" className={btn} disabled={busy} onClick={preview}>Preview</button>
-          <button type="button" className={btn} disabled={busy || !dirty} onClick={() => save()}>{busy ? 'Saving...' : 'Save'}</button>
+          <button type="button" className={btn} disabled={!hist.i} onClick={() => setHist((h) => ({ ...h, i: h.i - 1 }))} title="Undo"><Undo2 size={16} /></button>
+          <button type="button" className={btn} disabled={hist.i === hist.list.length - 1} onClick={() => setHist((h) => ({ ...h, i: h.i + 1 }))} title="Redo"><Redo2 size={16} /></button>
+          <button type="button" className={btn} disabled={busy} onClick={preview}><Eye size={14} className="inline align-[-2px]" aria-hidden="true" /> Preview</button>
+          <button type="button" className={btn} disabled={busy || !dirty} onClick={() => save()}><Save size={14} className="inline align-[-2px]" aria-hidden="true" /> {busy ? 'Saving...' : 'Save'}</button>
           <button type="button" className={page.status === 'published' ? 'rounded-lg bg-red-600 px-4 py-1.5 text-sm text-white hover:bg-red-700' : 'rounded-lg bg-indigo-600 px-4 py-1.5 text-sm text-white hover:bg-indigo-700'} disabled={busy} onClick={() => save(page.status === 'published' ? 'draft' : 'published')}>{page.status === 'published' ? 'Unpublish' : 'Publish'}</button>
         </div>
       </header>
@@ -557,34 +561,19 @@ function Builder() {
                 <div key={current.id + k}>
                   {['image', 'before', 'after'].includes(k) ? imageField(k, v, set)
                     : k === 'items' ? <ListField kind={current.kind} value={v} onChange={set} inputClass={input} btnClass={btn} upload={upload} pick={(done) => { mediaTarget.current = done; setMediaOpen(true); }} />
+                    : k === 'icon' ? <IconPicker value={v} onChange={set} />
                     : ['heading', 'text'].includes(k) && current.kind !== 'tooltip' ? <RichField label={current.kind === 'heading' ? 'Heading' : k} value={v} onChange={set} />
                     : <Field label={k === 'highlight' ? 'Highlighted words' : k} value={v} onChange={set} options={OPTIONS[k]} type={typeof v === 'boolean' ? 'checkbox' : k === 'color' ? 'color' : k === 'date' ? 'datetime-local' : ['heading', 'text', 'code'].includes(k) ? 'textarea' : 'text'} />}
                 </div>
               );
             })}
-            {sTab === 'design' && <>
+            {sTab === 'design' && <DesignPanel key={current.id} design={current.design} device={device} setDevice={setDevice} change={(patch) => update(current.id, { design: { ...current.design, ...patch } })} imageField={imageField}>
               <p className="text-sm">Section width ({device}): place sections side by side</p>
-              <div className="flex flex-wrap gap-1">{[['Full', '100%'], ['1/2', '50%'], ['1/3', '33.33%'], ['2/3', '66.66%'], ['1/4', '25%']].map(([label, width]) => <button key={label} type="button" className={btn} onClick={() => update(current.id, { design: setSize(current.design, device, { width, marginLeft: 0 }) })}>{label}</button>)}</div>
-              {[['align', 'Alignment', ['', 'left', 'center', 'right']], ['vertical', 'Vertical position (needs height)', ['', 'flex-start', 'center', 'flex-end']]].map(([k, label, options]) => <Field key={k} label={label} value={current.design[k]} options={options} onChange={group('design', k)} />)}
-              {[['padX', 'Side padding', 'number'], ['radius', 'Corner radius', 'number'], ['borderWidth', 'Border width', 'number'], ['borderColor', 'Border colour', 'color'], ['buttonColor', 'Button colour', 'color'], ['shadow', 'Shadow', 'checkbox']].map(([k, label, type]) => <Field key={k} label={label} type={type} value={current.design[k]} onChange={group('design', k)} />)}
-              <Field label="Background" value={current.design.bg} options={['none', 'color', 'image']} onChange={group('design', 'bg')} />
-              {current.design.bg === 'color' && <Field label="Background colour" type="color" value={current.design.bgColor} onChange={group('design', 'bgColor')} />}
-              {current.design.bg === 'image' && imageField('Background image', current.design.bgImage, group('design', 'bgImage'))}
-              <Field label="Text colour" type="color" value={current.design.color} onChange={group('design', 'color')} />
-              <Field label="Font family" value={current.design.font} options={['inherit', 'Arial', 'Georgia', 'Verdana', 'monospace']} onChange={group('design', 'font')} />
-              <Field label="Font size" value={current.design.size} options={Object.keys(SIZES)} onChange={group('design', 'size')} />
-              <Field label={`Top and bottom padding (${device})`} type="number" value={current.design.pad[device]} onChange={(v) => group('design', 'pad')({ ...current.design.pad, [device]: Number(v) })} />
-              <Field label="Width" value={getSize(current.design, device).width || ''} onChange={(v) => update(current.id, { design: setSize(current.design, device, { width: v }) })} placeholder="e.g. 100%, 400px, auto" />
-              <Field label="Height" value={getSize(current.design, device).height || ''} onChange={(v) => update(current.id, { design: setSize(current.design, device, { height: v }) })} placeholder="e.g. 300px, auto" />
-              <Field label="Min width" value={getSize(current.design, device).minWidth || ''} onChange={(v) => update(current.id, { design: setSize(current.design, device, { minWidth: v }) })} placeholder="e.g. 200px" />
-              <Field label="Max width" value={getSize(current.design, device).maxWidth || ''} onChange={(v) => update(current.id, { design: setSize(current.design, device, { maxWidth: v }) })} placeholder="e.g. 1200px" />
-              <Field label="Min height" value={getSize(current.design, device).minHeight || ''} onChange={(v) => update(current.id, { design: setSize(current.design, device, { minHeight: v }) })} placeholder="e.g. 100px" />
-              <Field label="Max height" value={getSize(current.design, device).maxHeight || ''} onChange={(v) => update(current.id, { design: setSize(current.design, device, { maxHeight: v }) })} placeholder="e.g. 800px" />
-              <Field label="Maintain aspect ratio" type="checkbox" value={!!current.design.aspect} onChange={(v) => group('design', 'aspect')(v)} />
-              <Field label="Locked" type="checkbox" value={!!current.locked} onChange={(v) => update(current.id, { locked: v })} />
-              <Field label="Collapse section" type="checkbox" value={current.design.collapsed || false} onChange={group('design', 'collapsed')} />
-            </>}
+              <div className="flex flex-wrap gap-1">{[['Full', '100%'], ['1/2', '50%'], ['1/3', '33.33%'], ['2/3', '66.66%'], ['1/4', '25%']].map(([label, width]) => <button key={label} type="button" className={`${btn} inline-flex items-center gap-1`} onClick={() => update(current.id, { design: setSize(current.design, device, { width, marginLeft: 0 }) })}><Columns2 size={14} aria-hidden="true" />{label}</button>)}</div>
+              {[['width', 'Width', 'e.g. 100%, 400px'], ['height', 'Height (minimum)', 'e.g. 300px'], ['minWidth', 'Min width', 'e.g. 200px'], ['maxWidth', 'Max width', 'e.g. 1200px'], ['maxHeight', 'Max height', 'e.g. 800px']].map(([k, label]) => <Field key={k} label={label} value={getSize(current.design, device)[k] || ''} onChange={(v) => update(current.id, { design: setSize(current.design, device, { [k]: v }) })} />)}
+            </DesignPanel>}
             {sTab === 'advanced' && <>
+              {['hero', 'imageText', 'features', 'cards', 'testimonials', 'cta'].includes(current.kind) && <Field label="Collapse section (show heading only)" type="checkbox" value={current.design.collapsed || false} onChange={group('design', 'collapsed')} />}
               <Field label="Hide section" type="checkbox" value={current.hidden} onChange={(v) => update(current.id, { hidden: v })} />
               {Object.keys(WIDTHS).map((d) => <Field key={d} label={`Hide on ${d}`} type="checkbox" value={current.adv.hide[d]} onChange={(v) => group('adv', 'hide')({ ...current.adv.hide, [d]: v })} />)}
               <Field label="Anchor ID" value={current.adv.anchor} onChange={(v) => group('adv', 'anchor')(slugify(v))} />
@@ -594,7 +583,7 @@ function Builder() {
                   {['n', 'v'].map((k) => <input key={k} className={input} placeholder={k === 'n' ? 'name' : 'value'} value={a[k]} onChange={(e) => group('adv', 'attrs')(current.adv.attrs.map((x, j) => (j === i ? { ...x, [k]: e.target.value } : x)))} />)}
                 </div>
               ))}
-              <button type="button" className={btn} onClick={() => group('adv', 'attrs')([...current.adv.attrs, { n: '', v: '' }])}>+ Add data attribute</button>
+              <button type="button" className={btn} onClick={() => group('adv', 'attrs')([...current.adv.attrs, { n: '', v: '' }])}><Plus size={14} className="inline align-[-2px]" aria-hidden="true" /> Add data attribute</button>
               </>}
             </>}
           </aside>

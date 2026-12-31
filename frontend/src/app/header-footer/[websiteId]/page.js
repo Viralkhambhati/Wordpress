@@ -1,4 +1,5 @@
 'use client';
+import { ArrowRight } from 'lucide-react';
 
 import { Suspense, useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
@@ -110,7 +111,7 @@ function Editor() {
         <div className="grid gap-4 lg:grid-cols-2">
           {tab === 'header' && <>
             {card('Logo', ['logo', 'alt'].map((k) => field(k, c[k], (v) => set(k, v))))}
-            {card('Navigation links', <a className="text-sm text-black" href={`/navigation/${websiteId}`}>Manage menus on the Navigation page →</a>)}
+            {card('Navigation links', <a className="text-sm text-black" href={`/navigation/${websiteId}`}>Manage menus on the Navigation page <ArrowRight size={14} className="inline align-[-2px]" aria-hidden="true" /></a>)}
             {card('Primary button', group('primary'))}
             {card('Secondary button', group('secondary'))}
           </>}

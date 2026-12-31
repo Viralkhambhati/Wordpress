@@ -1,41 +1,65 @@
-import Link from 'next/link';
+'use client';
 
-const field = 'mt-1.5 block w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm text-gray-900';
+import { useEffect, useState } from 'react';
+import SiteNav from '@/components/SiteNav';
+import { useAuth } from '@/context/AuthContext';
+import { api } from '@/lib/api';
+
+const field = 'mt-1.5 block w-full rounded-lg border border-black bg-white px-3 py-2.5 text-sm text-black outline-none focus:ring-2 focus:ring-black';
 
 export default function Contact() {
-  return (
-    <div className="flex min-h-screen bg-white p-2 sm:p-8">
-      <div className="mx-auto flex w-full max-w-[1300px] flex-col rounded-xl border border-black bg-white p-5 sm:p-6">
-        <nav className="flex items-center justify-between px-3 pb-5 pt-1">
-          <Link href="/" className="text-2xl font-extrabold tracking-tighter text-gray-950">CMS Builder.</Link>
-          <Link href="/" className="rounded-lg border border-black bg-white px-4 py-2.5 text-sm font-medium text-black hover:border-black hover:text-black">Home</Link>
-        </nav>
+  const { user } = useAuth();
+  const [services, setServices] = useState([]);
+  const [service, setService] = useState('');
+  const [status, setStatus] = useState('');
+  const [sending, setSending] = useState(false);
 
-        <main className="flex flex-1 items-center justify-center rounded-xl bg-white px-4 py-12">
-          <div className="w-full max-w-xl overflow-hidden rounded-xl border border-black bg-white p-7 sm:p-10">
-            <div aria-hidden="true" className="h-1.5 bg-black" />
-            <div className="p-7 sm:p-10">
-              <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-gray-100 text-xl text-black">✉</div>
-              <h1 className="mb-7 mt-5 text-center text-3xl font-semibold tracking-tight text-gray-950">Contact Us</h1>
-              <form className="space-y-5">
-                <div>
-                  <label htmlFor="name" className="block text-sm font-medium text-gray-700">Name</label>
-                  <input id="name" className={field} />
-                </div>
-                <div>
-                  <label htmlFor="email" className="block text-sm font-medium text-gray-700">Email</label>
-                  <input id="email" type="email" className={field} />
-                </div>
-                <div>
-                  <label htmlFor="message" className="block text-sm font-medium text-gray-700">Message</label>
-                  <textarea id="message" rows="4" className={field} />
-                </div>
-                <button className="w-full rounded-lg bg-black py-3.5 text-sm font-semibold text-white hover:bg-gray-700">Send Message</button>
-              </form>
-            </div>
-          </div>
-        </main>
-      </div>
+  useEffect(() => {
+    const wanted = new URLSearchParams(window.location.search).get('service');
+    api.public.services().then((list) => {
+      setServices(list);
+      if (list.some((s) => s.name === wanted)) setService(wanted);
+    }).catch(() => {});
+  }, []);
+
+  async function submit(e) {
+    e.preventDefault();
+    const form = e.currentTarget;
+    setSending(true);
+    setStatus('');
+    try {
+      await api.public.contact({ ...Object.fromEntries(new FormData(form)), service });
+      form.reset();
+      setService('');
+      setStatus('Message sent. We will reply by email.');
+    } catch (err) {
+      setStatus(err.message);
+    }
+    setSending(false);
+  }
+
+  return (
+    <div className="min-h-screen bg-white text-black">
+      <SiteNav current="/contact" />
+      <main className="mx-auto grid max-w-5xl gap-10 px-5 py-14 md:grid-cols-[1fr_1.3fr]">
+        <div>
+          <h1 className="text-4xl font-bold tracking-tight sm:text-6xl">Contact us</h1>
+          <p className="mt-4">Tell us what you need. Pick a service if your question is about one.</p>
+        </div>
+        <form key={user?.id || 'guest'} onSubmit={submit} className="space-y-5 rounded-xl border border-black p-6 sm:p-8">
+          <label className="block text-sm font-medium">Name<input name="name" required maxLength={100} defaultValue={user?.name || ''} className={field} /></label>
+          <label className="block text-sm font-medium">Email<input name="email" type="email" required maxLength={200} defaultValue={user?.email || ''} className={field} /></label>
+          <label className="block text-sm font-medium">Service
+            <select value={service} onChange={(e) => setService(e.target.value)} className={field}>
+              <option value="">General question</option>
+              {services.map((s) => <option key={s.id} value={s.name}>{s.name}</option>)}
+            </select>
+          </label>
+          <label className="block text-sm font-medium">Message<textarea name="message" required maxLength={2000} rows={5} className={field} /></label>
+          <button type="submit" disabled={sending} className="w-full rounded-lg bg-black py-3 text-sm font-semibold text-white disabled:opacity-60">{sending ? 'Sending...' : 'Send message'}</button>
+          <p role="status" className="text-sm font-medium">{status}</p>
+        </form>
+      </main>
     </div>
   );
 }

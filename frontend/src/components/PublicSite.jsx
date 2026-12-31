@@ -161,6 +161,21 @@ export function SiteFrame({ data, device, minHeight = '100vh', wrapHeader = (n) 
 export default function PublicSite({ data }) {
   const device = useDevice();
   const { website, page, navigation } = data || {};
+  // browser tab icon: website logo first, then favicon
+  const icon = data?.settings?.logo || data?.settings?.globalStyles?.chrome?.logo || data?.settings?.favicon;
+  useEffect(() => {
+    if (!icon) return;
+    const added = !document.querySelector('link[rel~="icon"]');
+    if (added) document.head.appendChild(Object.assign(document.createElement('link'), { rel: 'icon' }));
+    const links = [...document.querySelectorAll('link[rel~="icon"]')];
+    const old = links.map((l) => [l, l.getAttribute('href'), l.getAttribute('type')]);
+    links.forEach((l) => { l.removeAttribute('type'); l.setAttribute('href', icon); });
+    return () => old.forEach(([l, href, type]) => {
+      if (added) return l.remove();
+      if (href) l.setAttribute('href', href);
+      if (type) l.setAttribute('type', type);
+    });
+  }, [icon]);
   if (!website || !page) return null;
 
   const settings = { ...data.settings, websiteId: data.base || website.id };

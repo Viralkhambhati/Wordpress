@@ -1,4 +1,5 @@
 'use client';
+import { Upload, PanelTop, Palette, ArrowRight } from 'lucide-react';
 
 import { Suspense, useEffect, useState } from 'react';
 import Link from 'next/link';
@@ -34,6 +35,8 @@ function SiteSettings() {
   const [homepageId, setHomepageId] = useState('');
   const [logo, setLogo] = useState('');
   const [favicon, setFavicon] = useState('');
+  const [library, setLibrary] = useState(null);
+  const [picking, setPicking] = useState(null);
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(null);
   const [error, setError] = useState('');
@@ -74,6 +77,28 @@ function SiteSettings() {
     } catch (e) { setError(e.message); } finally { setSaving(false); }
   };
 
+  // logo and favicon always come from the media library
+  const apply = async (type, url) => {
+    const updated = await api.websites.updateSettings(websiteId, { [type]: url });
+    if (type === 'logo') setLogo(updated.logo); else setFavicon(updated.favicon);
+    setWebsite(updated);
+    setNotice(`${type === 'logo' ? 'Logo' : 'Favicon'} updated.`);
+  };
+
+  const openLibrary = async (type) => {
+    setError('');
+    try {
+      setLibrary((await api.media.list(websiteId)).filter((m) => m.mimeType.startsWith('image/')));
+      setPicking(type);
+    } catch (e) { setError(e.message); }
+  };
+
+  const choose = async (url) => {
+    const type = picking;
+    setPicking(null);
+    try { await apply(type, url); } catch (e) { setError(e.message); }
+  };
+
   const upload = async (e, type) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -81,11 +106,9 @@ function SiteSettings() {
     setError('');
     try {
       const fd = new FormData();
+      fd.append('websiteId', websiteId);
       fd.append('image', file);
-      const updated = type === 'logo' ? await api.websites.uploadLogo(websiteId, fd) : await api.websites.uploadFavicon(websiteId, fd);
-      if (type === 'logo') setLogo(updated.logo); else setFavicon(updated.favicon);
-      setWebsite(updated);
-      setNotice(`${type === 'logo' ? 'Logo' : 'Favicon'} updated.`);
+      await apply(type, (await api.media.upload(fd)).url);
     } catch (e) { setError(e.message); } finally { setUploading(null); e.target.value = ''; }
   };
 
@@ -100,23 +123,24 @@ function SiteSettings() {
           : <p className="text-sm text-gray-500">No {type} uploaded.</p>}
       </div>
       <label className={small}>
-        ⬆ {uploading === type ? 'Uploading...' : `Upload ${type}`}
+        <Upload size={16} className="inline align-[-2px]" aria-hidden="true" /> {uploading === type ? 'Uploading...' : `Upload ${type}`}
         <input type="file" accept="image/*" onChange={(e) => upload(e, type)} className="hidden" />
       </label>
+      <button type="button" onClick={() => openLibrary(type)} className={`${small} mt-2`}>Select from media</button>
     </div>
   );
 
   return (
     <DashboardShell websiteId={websiteId}>
-      <div className="rounded-3xl bg-gradient-to-br from-[#C7D2FE] via-[#E9D5FF] to-[#BAE6FD] p-3 sm:p-6">
+      <div className="rounded-xl border border-black bg-white p-3 sm:p-6">
         <div className={`${card} mb-6 flex flex-wrap items-center justify-between gap-3 p-5`}>
           <div>
             <h1 className="text-2xl font-bold text-gray-950">Site Settings</h1>
             <p className="text-sm text-gray-500">Manage your site identity, homepage and hosting fields.</p>
           </div>
           <div className="flex flex-wrap gap-2">
-            <Link href={`/header-footer/${websiteId}`} className={small}>⬒ Header & Footer</Link>
-            <Link href={`/global-styles/${websiteId}`} className={small}>🎨 Global Styles</Link>
+            <Link href={`/header-footer/${websiteId}`} className={small}><PanelTop size={16} className="inline align-[-2px]" aria-hidden="true" /> Header & Footer</Link>
+            <Link href={`/global-styles/${websiteId}`} className={small}><Palette size={16} className="inline align-[-2px]" aria-hidden="true" /> Global Styles</Link>
             <a href={`/preview/${websiteId}`} target="_blank" rel="noopener noreferrer" className={primary}>Preview</a>
           </div>
         </div>
@@ -165,11 +189,30 @@ function SiteSettings() {
                 <p><span className="text-gray-500">Homepage:</span> {pages.find((p) => String(p.id) === homepageId)?.title || '—'}</p>
                 <p><span className="text-gray-500">Status:</span> {website.status}</p>
               </div>
-              <a href={`/preview/${websiteId}`} target="_blank" rel="noopener noreferrer" className="mt-3 inline-block text-sm font-medium text-black hover:underline">Open website preview →</a>
+              <a href={`/preview/${websiteId}`} target="_blank" rel="noopener noreferrer" className="mt-3 inline-block text-sm font-medium text-black hover:underline">Open website preview <ArrowRight size={14} className="inline align-[-2px]" aria-hidden="true" /></a>
             </div>
           </div>
         </div>
       </div>
+      {picking && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
+          <div role="dialog" aria-modal="true" aria-label="Media library" className="max-h-[80vh] w-full max-w-2xl overflow-y-auto rounded-xl border border-black bg-white p-5">
+            <div className="mb-4 flex items-center justify-between">
+              <h2 className="text-lg font-semibold">Choose {picking} from media</h2>
+              <button type="button" onClick={() => setPicking(null)} className={small}>Close</button>
+            </div>
+            {!library.length && <p className="text-sm">No images in the media library yet. Upload one first.</p>}
+            <div className="grid grid-cols-3 gap-3">
+              {library.map((m) => (
+                <button key={m.id} type="button" onClick={() => choose(m.url)} className="rounded-lg border border-black p-2">
+                  <img src={m.url} alt={m.originalName} className="h-24 w-full object-contain" />
+                  <span className="block truncate text-xs">{m.originalName}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
     </DashboardShell>
   );
 }

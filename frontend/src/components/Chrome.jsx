@@ -1,4 +1,5 @@
 'use client';
+import { ChevronDown, Menu as MenuIcon, ArrowRight } from 'lucide-react';
 
 import { useState } from 'react';
 
@@ -29,7 +30,7 @@ function Menu({ items, websiteId, stack }) {
     <ul className={stack ? 'space-y-2' : 'flex flex-wrap gap-6'}>
       {groups.map((g, i) => (
         <li key={i} className="group relative">
-          {anchor(g)}{!stack && g.kids.length > 0 && ' ▾'}
+          {anchor(g)}{!stack && g.kids.length > 0 && <ChevronDown size={14} className="inline" />}
           {g.kids.length > 0 && (
             <ul className={stack ? 'pl-4' : 'absolute left-0 top-full z-20 hidden min-w-48 rounded-lg border bg-white p-3 text-gray-900 shadow-lg group-hover:block group-focus-within:block'}>
               {g.kids.map((k, j) => <li key={j} className="py-1" style={{ paddingLeft: (k.depth - 1) * 16 }}>{anchor(k)}</li>)}
@@ -49,10 +50,10 @@ export function SiteHeader({ chrome, name, navigation = [], websiteId }) {
     <header className="@container relative z-30 flex flex-wrap items-center justify-between gap-4 border-b border-black bg-white px-6 py-4 text-gray-900">
       <a href={link('/', websiteId)}>{chrome.logo ? <img src={chrome.logo} alt={chrome.alt || name} className="max-h-11" /> : <b className="text-xl">{name}</b>}</a>
       <nav className="hidden text-sm @min-[768px]:block"><Menu items={links} websiteId={websiteId} /></nav>
-      <button type="button" className="@min-[768px]:hidden" aria-label="Menu" onClick={() => setOpen(!open)}>☰</button>
+      <button type="button" className="@min-[768px]:hidden" aria-label="Menu" onClick={() => setOpen(!open)}><MenuIcon size={22} /></button>
       {open && <nav className="order-last w-full @min-[768px]:hidden"><Menu items={mobile} websiteId={websiteId} stack /></nav>}
       <div className="flex gap-2">
-        {[chrome.primary, chrome.secondary].map((b, i) => b.text && b.url !== null && <a key={i} href={link(b.url, websiteId)} {...tab(b.newTab)} className={b.type === 'filled' ? 'cms-btn text-sm' : `rounded-md px-4 py-2 text-sm font-medium ${TYPES[b.type]}`} style={b.type === 'filled' ? undefined : { color: b.type === 'dark' ? '#fff' : 'inherit' }}>{b.text} →</a>)}
+        {[chrome.primary, chrome.secondary].map((b, i) => b.text && b.url !== null && <a key={i} href={link(b.url, websiteId)} {...tab(b.newTab)} className={b.type === 'filled' ? 'cms-btn text-sm' : `rounded-md px-4 py-2 text-sm font-medium ${TYPES[b.type]}`} style={b.type === 'filled' ? undefined : { color: b.type === 'dark' ? '#fff' : 'inherit' }}>{b.text} <ArrowRight size={14} className="inline align-[-2px]" aria-hidden="true" /></a>)}
       </div>
     </header>
   );

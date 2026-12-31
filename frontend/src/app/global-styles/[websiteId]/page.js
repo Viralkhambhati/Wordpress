@@ -7,8 +7,8 @@ import DashboardShell from '@/components/DashboardShell';
 import { api } from '@/lib/api';
 import { DEFAULTS, FONTS, withDefaults, themeCss } from '@/components/theme';
 
-const input = 'w-full rounded-lg border border-gray-200 px-3 py-2 text-sm';
-const btn = 'rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm';
+const input = 'w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm';
+const btn = 'rounded-lg border border-black bg-white px-3 py-2 text-sm text-black hover:bg-gray-100';
 const GRID = [...[0, 15, 25, 33, 45, 55, 65, 75, 85, 95, 100].map((l) => [0, 0, l]),
   ...[92, 80, 68, 56, 45, 34, 22].flatMap((l) => [0, 20, 40, 55, 120, 165, 190, 215, 240, 265, 300].map((h) => [h, 80, l]))];
 function hex([h, s, l]) {
@@ -52,7 +52,7 @@ function Editor() {
     api.websites.get(websiteId).then((w) => setG(withDefaults(w.globalStyles))).catch((e) => setStatus(e.message));
   }, [websiteId]);
 
-  const change = (patch) => { setG((old) => ({ ...old, ...patch })); setStatus('● Unsaved changes'); };
+  const change = (patch) => { setG((old) => ({ ...old, ...patch })); setStatus('Unsaved changes'); };
   const inside = (group, key) => (v) => change({ [group]: { ...g[group], [key]: v } });
 
   async function save() {
@@ -86,8 +86,8 @@ function Editor() {
       </label>
   ));
   const card = (title, children, reset) => (
-    <div className="rounded-xl border bg-white p-4">
-      <div className="mb-3 flex justify-between"><h3 className="font-semibold">{title}</h3>{reset && <button type="button" className="text-sm text-black" onClick={() => change({ [reset]: DEFAULTS[reset] })}>Reset</button>}</div>
+    <div className="rounded-xl border border-black bg-white p-4">
+      <div className="mb-3 flex justify-between"><h3 className="font-semibold text-black">{title}</h3>{reset && <button type="button" className="text-sm text-black" onClick={() => change({ [reset]: DEFAULTS[reset] })}>Reset</button>}</div>
       <div className="grid gap-3 sm:grid-cols-2">{children}</div>
     </div>
   );
@@ -96,7 +96,7 @@ function Editor() {
     <DashboardShell websiteId={websiteId}>
       <div className="space-y-4 text-gray-900">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h1 className="text-2xl font-semibold">Global Styles</h1>
+          <h1 className="text-2xl font-bold text-black">Global Styles</h1>
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-sm text-amber-700">{status}</span>
             <Link className={btn} href={`/settings/${websiteId}`}>Site settings</Link>

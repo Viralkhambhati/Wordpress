@@ -1,8 +1,15 @@
 'use client';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 
 import { useEffect, useRef, useState } from 'react';
 import { link } from './Chrome';
 import { plain, rich } from './rich';
+import { ICONS } from './icons';
+
+function Glyph({ name, size }) {
+  const Icon = ICONS[name];
+  return Icon ? <Icon size={size} style={{ display: 'inline-block' }} aria-hidden="true" /> : name;
+}
 
 const lines = (v) => (v || '').split('\n').filter((l) => l.trim()).map((l) => l.split('|').map((x) => x.trim()));
 const card = { border: '1px solid #e5e7eb', borderRadius: 12, padding: 20 };
@@ -64,7 +71,7 @@ function Carousel({ items, perView }) {
       <div ref={ref} style={{ display: 'flex', overflowX: 'auto', scrollSnapType: 'x mandatory' }}>
         {lines(items).map(([src], i) => <img key={i} src={src} alt="" style={{ flex: `0 0 ${100 / (Number(perView) || 1)}%`, minWidth: 0, scrollSnapAlign: 'start', objectFit: 'cover' }} />)}
       </div>
-      <button type="button" className="cms-btn" onClick={() => go(-1)}>‹</button> <button type="button" className="cms-btn" onClick={() => go(1)}>›</button>
+      <button type="button" className="cms-btn" onClick={() => go(-1)} aria-label="Previous"><ChevronLeft size={18} /></button> <button type="button" className="cms-btn" onClick={() => go(1)} aria-label="Next"><ChevronRight size={18} /></button>
     </div>
   );
 }
@@ -128,7 +135,7 @@ export default function Element({ kind, c, id, websiteId }) {
     case 'button': return c.style === 'outline' ? <a className="cms-btn" href={link(c.link, websiteId)} style={{ background: 'transparent', color: 'inherit', border: '2px solid currentColor' }}>{c.label}</a> : btn(c.label, c.link);
     case 'submit': return <button type="submit" className="cms-btn">{c.label}</button>;
     case 'divider': return <hr style={{ width: '100%', border: 0, borderTop: `${Number(c.thickness) || 1}px solid ${c.color || '#d1d5db'}` }} />;
-    case 'icon': return <span style={{ fontSize: Number(c.iconSize) || 48 }}>{c.icon}</span>;
+    case 'icon': return <span style={{ fontSize: Number(c.iconSize) || 48 }}><Glyph name={c.icon} size={Number(c.iconSize) || 48} /></span>;
     case 'spacer': return <div style={{ height: Number(c.height) || 0 }} />;
     case 'video': return <Video url={c.url} />;
     case 'videos': return <div style={grid(280)}>{rows.map(([u], i) => <Video key={i} url={u} />)}</div>;
@@ -136,7 +143,7 @@ export default function Element({ kind, c, id, websiteId }) {
     case 'map': return <Frame url={`https://maps.google.com/maps?q=${encodeURIComponent(c.place)}&output=embed`} height={c.height} />;
     case 'audio': return <audio src={c.url} controls style={{ width: '100%' }} />;
     case 'pdf': return /^https?:.*\.pdf/i.test(c.url) ? <iframe src={c.url} title="PDF" style={{ width: '100%', height: Number(c.height) || 600, border: 0 }} /> : <p style={card}>Add a .pdf URL</p>;
-    case 'feature': return <div style={card}>{c.image ? <img src={c.image} alt={plain(c.heading)} style={full} /> : <span style={{ fontSize: '2em' }}>{c.icon}</span>}<h3><b>{rich(c.heading)}</b></h3><p>{rich(c.text)}</p>{btn(c.button, c.link)}</div>;
+    case 'feature': return <div style={card}>{c.image ? <img src={c.image} alt={plain(c.heading)} style={full} /> : <span style={{ fontSize: '2em' }}><Glyph name={c.icon} size="1em" /></span>}<h3><b>{rich(c.heading)}</b></h3><p>{rich(c.text)}</p>{btn(c.button, c.link)}</div>;
     case 'team': return <div style={grid()}>{rows.map(([n, role, img], i) => <div key={i} style={{ ...card, textAlign: 'center' }}>{img && <img src={img} alt={n} style={full} />}<b>{n}</b><p>{role}</p></div>)}</div>;
     case 'stats': return <div style={{ ...grid(160), textAlign: 'center' }}>{rows.map(([n, label], i) => <div key={i}><Count to={n} /><p>{label}</p></div>)}</div>;
     case 'reviews': return <div style={grid()}>{rows.map(([q, n, img], i) => <figure key={i} style={card}>{img && <img src={img} alt={n} width={48} height={48} style={{ borderRadius: '50%' }} />}<blockquote>“{q}”</blockquote><figcaption><b>{n}</b></figcaption></figure>)}</div>;

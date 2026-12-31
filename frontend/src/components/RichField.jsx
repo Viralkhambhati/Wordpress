@@ -1,4 +1,5 @@
 'use client';
+import { Bold, Italic, Link as LinkIcon, Baseline, Undo2, Redo2 } from 'lucide-react';
 
 import { useEffect, useRef, useState } from 'react';
 import { useDialog } from './Dialog';
@@ -150,10 +151,10 @@ export default function RichField({ label, value = '', onChange, max = 400 }) {
       <div className="flex justify-between"><span className="capitalize">{label}</span><span className="text-gray-400">{length}/{max}</span></div>
       <div className="rounded-xl border">
         <div className="flex flex-wrap items-center gap-1 border-b p-2" onMouseDown={(e) => { if (e.target.closest('button')) e.preventDefault(); }}>
-          <button type="button" title="Bold" className={`${tool} font-bold`} onClick={() => style('b')}>B</button>
-          <button type="button" title="Italic" className={`${tool} italic`} onClick={() => style('i')}>I</button>
-          <button type="button" title="Link" className={tool} onClick={addLink}>🔗</button>
-          <label title="Text colour" className={`${tool} cursor-pointer underline decoration-2`}>A<input type="color" className="sr-only" onChange={(e) => style('c', e.target.value)} /></label>
+          <button type="button" title="Bold" className={`${tool} font-bold`} onClick={() => style('b')} aria-label="Bold"><Bold size={14} /></button>
+          <button type="button" title="Italic" className={`${tool} italic`} onClick={() => style('i')} aria-label="Italic"><Italic size={14} /></button>
+          <button type="button" title="Link" className={tool} onClick={addLink} aria-label="Link"><LinkIcon size={14} /></button>
+          <label title="Text colour" className={`${tool} cursor-pointer underline decoration-2`}><Baseline size={14} /><input type="color" className="sr-only" onChange={(e) => style('c', e.target.value)} /></label>
           <select title="Font" className={`${tool} w-20`} value="" onChange={(e) => style('f', e.target.value === 'Default' ? '' : e.target.value)}>
             <option value="" disabled>Font</option>
             {['Default', 'Arial', 'Georgia', 'Verdana', 'Times New Roman', 'Courier New', 'monospace'].map((f) => <option key={f}>{f}</option>)}
@@ -163,8 +164,8 @@ export default function RichField({ label, value = '', onChange, max = 400 }) {
             {['Default', 12, 14, 16, 18, 24, 32, 40, 48, 64].map((n) => <option key={n}>{n}</option>)}
           </select>
           <span className="ml-auto flex">
-            <button type="button" title="Undo" className={tool} disabled={!h.i} onClick={() => travel(-1)}>↶</button>
-            <button type="button" title="Redo" className={tool} disabled={h.i >= h.list.length - 1} onClick={() => travel(1)}>↷</button>
+            <button type="button" title="Undo" className={tool} disabled={!h.i} onClick={() => travel(-1)} aria-label="Undo"><Undo2 size={14} /></button>
+            <button type="button" title="Redo" className={tool} disabled={h.i >= h.list.length - 1} onClick={() => travel(1)} aria-label="Redo"><Redo2 size={14} /></button>
           </span>
         </div>
         <div

@@ -76,6 +76,8 @@ export const api = {
     stats: () => request('/admin/stats'),
     users: () => request('/admin/users'),
     removeUser: (id) => request(`/admin/users/${id}`, { method: 'DELETE' }),
+    subscribers: () => request('/admin/subscribers'),
+    messages: () => request('/admin/messages'),
     services: () => request('/admin/services'),
     createService: (body) => request('/admin/services', { method: 'POST', body: JSON.stringify(body) }),
     updateService: (id, body) => request(`/admin/services/${id}`, { method: 'PUT', body: JSON.stringify(body) }),
@@ -86,6 +88,8 @@ export const api = {
     removeTemplate: (id) => request(`/admin/templates/${id}`, { method: 'DELETE' }),
   },
   public: {
+    services: () => request('/public/services'),
+    contact: (body) => request('/public/contact', { method: 'POST', body: JSON.stringify(body) }),
     preview: (websiteId, slug) => request(`/public/preview/${websiteId}${slug ? `/${slug}` : ''}`),
   },
 };

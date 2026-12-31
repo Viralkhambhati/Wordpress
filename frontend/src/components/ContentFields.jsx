@@ -1,4 +1,6 @@
 'use client';
+import IconPicker from './IconPicker';
+import { ArrowUp, Trash2, Plus } from 'lucide-react';
 
 const IMG = 'https://placehold.co/800x500';
 const COLUMNS = {
@@ -24,16 +26,17 @@ export function ListField({ kind, value, onChange, inputClass, btnClass, upload,
     <div className="space-y-2 text-sm">
       {rows.map((r, i) => (
         <div key={i} className="space-y-1 rounded-lg border p-2">
-          <div className="flex justify-between"><b>Item {i + 1}</b><span className="flex gap-2"><button type="button" disabled={!i} onClick={() => swap(i)}>↑</button><button type="button" onClick={() => save(rows.filter((_, n) => n !== i))}>🗑</button></span></div>
+          <div className="flex justify-between"><b>Item {i + 1}</b><span className="flex gap-2"><button type="button" disabled={!i} onClick={() => swap(i)} aria-label="Move up"><ArrowUp size={14} /></button><button type="button" onClick={() => save(rows.filter((_, n) => n !== i))} aria-label="Delete"><Trash2 size={14} /></button></span></div>
           {cols.map((col, j) => (
             <div key={col}>
-              <input className={inputClass} placeholder={col} value={r[j] ?? ''} onChange={(e) => set(i, j, e.target.value)} />
-              {col === 'Image' && <div className="flex gap-2"><input type="file" accept="image/*" className="w-full text-xs" onChange={(e) => upload(e.target.files[0], (url) => set(i, j, url))} /><button type="button" className={btnClass} onClick={() => pick((url) => set(i, j, url))}>Library</button></div>}
+              {col !== 'Icon' && <input className={inputClass} placeholder={col} value={r[j] ?? ''} onChange={(e) => set(i, j, e.target.value)} />}
+              {col === 'Icon' && <IconPicker value={r[j]} onChange={(name) => set(i, j, name)} />}
+              {col === 'Image' && <div className="flex gap-2 items-center"><div className="flex-1 w-full text-xs truncate bg-gray-100 rounded px-2 py-1">{r[j] ? r[j].split('/').pop() : 'Image'}</div><input type="file" accept="image/*" className="hidden" id={`img-${kind}-${i}-${j}`} onChange={(e) => upload(e.target.files[0], (url) => set(i, j, url))} /><button type="button" className={btnClass} onClick={() => pick((url) => set(i, j, url))}>Library</button><button type="button" className={btnClass} onClick={() => document.getElementById(`img-${kind}-${i}-${j}`)?.click()}>Browse</button></div>}
             </div>
           ))}
         </div>
       ))}
-      <button type="button" className={btnClass} onClick={() => save([...rows, cols.map((c, j) => (j ? '' : c === 'Image' ? IMG : 'New item'))])}>+ Add item</button>
+      <button type="button" className={btnClass} onClick={() => save([...rows, cols.map((c, j) => (j ? '' : c === 'Image' ? IMG : 'New item'))])}><Plus size={14} className="inline align-[-2px]" aria-hidden="true" /> Add item</button>
     </div>
   );
 }

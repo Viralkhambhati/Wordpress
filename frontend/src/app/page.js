@@ -1,4 +1,5 @@
 'use client';
+import { Table2, PanelTop, Link as LinkIcon, Badge, ListOrdered, Pilcrow, Monitor, Tablet, Smartphone, Undo2, Redo2, Columns2, Copy, Sparkles, Plus } from 'lucide-react';
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -8,7 +9,7 @@ const focus = 'focus-visible:outline focus-visible:outline-2 focus-visible:outli
 const navLink = `text-sm text-gray-600 hover:text-gray-900 ${focus}`;
 const primary = `inline-flex items-center justify-center rounded-lg bg-[#5048E5] font-medium text-white hover:bg-[#4038C9] ${focus}`;
 const tool = 'flex h-8 min-w-8 items-center justify-center rounded-md border border-gray-200 px-2 text-xs text-gray-600';
-const elements = [['Table', '▦'], ['Page Header', '▬'], ['Link', '∞'], ['Badge', '◇'], ['Ordered list', '☰'], ['Paragraph', '¶']];
+const elements = [['Table', <Table2 size={18} />], ['Page Header', <PanelTop size={18} />], ['Link', <LinkIcon size={18} />], ['Badge', <Badge size={18} />], ['Ordered list', <ListOrdered size={18} />], ['Paragraph', <Pilcrow size={18} />]];
 
 function Cursor({ name, className }) {
   return (
@@ -31,22 +32,22 @@ function EditorPreview() {
             </div>
           </div>
           <div className="hidden gap-1.5 md:flex">
-            <span className={tool}>▭</span>
-            <span className={`${tool} bg-gray-900 !text-white`}>🖵</span>
-            <span className={tool}>▯</span>
+            <span className={tool}><Monitor size={14} /></span>
+            <span className={`${tool} bg-gray-900 !text-white`}><Tablet size={14} /></span>
+            <span className={tool}><Smartphone size={14} /></span>
           </div>
           <div className="flex gap-1.5">
-            <span className={`${tool} hidden sm:flex`}>↶</span>
-            <span className={`${tool} hidden sm:flex`}>↷</span>
+            <span className={`${tool} hidden sm:flex`}><Undo2 size={14} /></span>
+            <span className={`${tool} hidden sm:flex`}><Redo2 size={14} /></span>
             <span className={tool}>Save</span>
             <span className={`${tool} border-[#5048E5] bg-[#5048E5] !text-white`}>Publish</span>
           </div>
         </div>
         <div className="flex h-full">
           <div className="hidden w-12 shrink-0 flex-col items-center gap-4 border-r border-gray-100 pt-3 text-gray-500 sm:flex">
-            <span className="flex h-7 w-7 items-center justify-center rounded-md bg-indigo-50 text-[#5048E5]">+</span>
-            <span>◫</span>
-            <span>❏</span>
+            <span className="flex h-7 w-7 items-center justify-center rounded-md bg-indigo-50 text-[#5048E5]"><Plus size={14} /></span>
+            <span><Columns2 size={14} /></span>
+            <span><Copy size={14} /></span>
             <span className="text-xs">{'<>'}</span>
           </div>
           <div className="hidden w-32 shrink-0 border-r border-gray-100 p-2 sm:block">
@@ -145,7 +146,7 @@ export default function Home() {
           <h1 className="mt-6 max-w-3xl text-4xl font-semibold leading-tight tracking-tight text-gray-950 sm:text-[52px]">
             Build{' '}
             <span aria-hidden="true" className="relative mx-1 inline-block h-9 w-11 rounded-lg border-4 border-[#5048E5] align-middle">
-              <span className="absolute -right-4 -top-5 bg-white text-2xl leading-none text-[#5048E5]">✦</span>
+              <span className="absolute -right-4 -top-5 bg-white text-2xl leading-none text-[#5048E5]"><Sparkles size={14} /></span>
             </span>{' '}
             your website{' '}
             <span className="inline-block rounded-xl border-2 border-[#5048E5] bg-[#BFCBFF] px-5">in minutes</span>

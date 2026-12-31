@@ -140,7 +140,7 @@ function Pages() {
 
   return (
     <DashboardShell websiteId={websiteId}>
-      <div className="rounded-3xl bg-gradient-to-br from-[#C7D2FE] via-[#E9D5FF] to-[#BAE6FD] p-3 sm:p-6">
+      <div className="rounded-xl border border-black bg-white p-3 sm:p-6">
         <div className={`${card} mb-6 flex flex-wrap items-center justify-between gap-3 p-5`}>
           <div>
             <h1 className="text-2xl font-bold text-gray-950">Pages</h1>

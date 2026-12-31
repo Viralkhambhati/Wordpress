@@ -17,16 +17,17 @@ export default function AdminLayout({ children }) {
     <div className="flex h-screen overflow-hidden">
       <aside className="w-64 border-r bg-white">
         <div className="p-6">
-          <div className="font-bold text-xl text-brand-600 mb-6">Admin</div>
+          <div className="font-bold text-xl text-black mb-6">Admin</div>
           <nav>
             {[
               { href: '/admin', label: 'Dashboard' },
               { href: '/admin/users', label: 'Users' },
               { href: '/admin/services', label: 'Services' },
+              { href: '/admin/subscribers', label: 'Subscribers' },
               { href: '/admin/templates', label: 'Templates' },
               { href: '/admin/settings', label: 'Settings' },
             ].map((n) => (
-              <div key={n.href} className={`px-4 py-2 text-sm rounded cursor-pointer ${pathname === n.href ? 'bg-brand-50 text-brand-600 font-medium' : 'text-gray-600 hover:bg-gray-50'}`} onClick={() => router.push(n.href)}>
+              <div key={n.href} className={`px-4 py-2 text-sm rounded cursor-pointer ${pathname === n.href ? 'bg-black text-white font-medium' : 'text-black hover:bg-gray-100'}`} onClick={() => router.push(n.href)}>
                 {n.label}
               </div>
             ))}

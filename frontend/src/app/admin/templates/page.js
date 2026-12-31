@@ -1,4 +1,5 @@
 'use client';
+import { Plus } from 'lucide-react';
 
 import { useEffect, useState } from 'react';
 import { api } from '@/lib/api';
@@ -59,7 +60,7 @@ export default function AdminTemplates() {
           <input aria-label="Template name" placeholder="Template name" value={name} onChange={(e) => setName(e.target.value)} className={field} required />
           <input aria-label="Category" placeholder="Category" value={cat} onChange={(e) => setCat(e.target.value)} className={field} />
           <button type="submit" disabled={saving} className="rounded-xl bg-[#5048E5] px-6 py-3 text-sm font-semibold text-white hover:bg-[#4038C9] disabled:opacity-60">
-            {saving ? 'Adding...' : '＋ Add'}
+            {saving ? 'Adding...' : <><Plus size={14} className="inline" /> Add</>}
           </button>
         </form>
 

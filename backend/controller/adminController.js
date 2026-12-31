@@ -2,6 +2,8 @@ const users = require('../models/User');
 const websites = require('../models/Website');
 const pages = require('../models/Page');
 const media = require('../models/Media');
+const Subscriber = require('../models/Subscriber');
+const ContactMessage = require('../models/ContactMessage');
 const adminModels = require('../models/Admin');
 
 async function stats(req, res) {
@@ -10,8 +12,26 @@ async function stats(req, res) {
 }
 
 async function listUsers(req, res) {
-  const us = await users.findAll();
-  res.json(us.map((u) => { const { password, ...rest } = u.toJSON(); return rest; }));
+  const [us, sites, subs] = await Promise.all([users.findAll(), websites.findAll(), Subscriber.findAll()]);
+  res.json(us.map((u) => {
+    const { password, ...rest } = u.toJSON();
+    const own = sites.filter((w) => w.userId === u.id);
+    const ids = new Set(own.map((w) => w.id));
+    return { ...rest, websites: own.map((w) => w.name), subscriberCount: subs.filter((s) => ids.has(s.websiteId)).length };
+  }));
+}
+
+async function listSubscribers(req, res) {
+  const [subs, sites, us] = await Promise.all([Subscriber.findAll({ order: [['createdAt', 'DESC']] }), websites.findAll(), users.findAll()]);
+  res.json(subs.map((s) => {
+    const site = sites.find((w) => w.id === s.websiteId);
+    const owner = us.find((u) => u.id === site?.userId);
+    return { id: s.id, email: s.email, createdAt: s.createdAt, website: site?.name || 'Deleted website', owner: owner?.name || '', ownerEmail: owner?.email || '' };
+  }));
+}
+
+async function listMessages(req, res) {
+  res.json(await ContactMessage.findAll({ order: [['createdAt', 'DESC']] }));
 }
 
 async function removeUser(req, res) {
@@ -58,7 +78,7 @@ async function removeTemplate(req, res) {
 }
 
 module.exports = {
-  stats, listUsers, removeUser,
+  stats, listUsers, removeUser, listSubscribers, listMessages,
   listServices, createService, updateService, removeService,
   listTemplates, createTemplate, updateTemplate, removeTemplate,
 };

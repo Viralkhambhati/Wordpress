@@ -1,4 +1,5 @@
 'use client';
+import { LayoutDashboard, Home, Briefcase, Mail, Globe, CircleCheck, Pencil, Archive, PanelLeft, Plus } from 'lucide-react';
 
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
@@ -8,10 +9,10 @@ import { api } from '@/lib/api';
 import { Button, Input } from '@/components/ui';
 
 const nav = [
-  { href: '/dashboard', label: 'Dashboard', icon: '▦', active: true },
-  { href: '/', label: 'Home', icon: '⌂' },
-  { href: '/services', label: 'Services', icon: '◇' },
-  { href: '/contact', label: 'Contact', icon: '✉' },
+  { href: '/dashboard', label: 'Dashboard', icon: <LayoutDashboard size={18} />, active: true },
+  { href: '/', label: 'Home', icon: <Home size={18} /> },
+  { href: '/services', label: 'Services', icon: <Briefcase size={18} /> },
+  { href: '/contact', label: 'Contact', icon: <Mail size={18} /> },
 ];
 
 const statusOf = (w) => String(w.status || 'draft').toLowerCase();
@@ -118,10 +119,10 @@ export default function Dashboard() {
   const name = user.name || user.email || 'User';
 
   const cards = [
-    { label: 'Total websites', value: stats.total || websites.length, icon: '▤' },
-    { label: 'Published', value: stats.published || 0, icon: '◉' },
-    { label: 'Drafts', value: stats.draft || 0, icon: '✎' },
-    { label: 'Archived', value: stats.archived || websites.filter((w) => statusOf(w) === 'archived').length, icon: '▣' },
+    { label: 'Total websites', value: stats.total || websites.length, icon: <Globe size={18} /> },
+    { label: 'Published', value: stats.published || 0, icon: <CircleCheck size={18} /> },
+    { label: 'Drafts', value: stats.draft || 0, icon: <Pencil size={18} /> },
+    { label: 'Archived', value: stats.archived || websites.filter((w) => statusOf(w) === 'archived').length, icon: <Archive size={18} /> },
   ];
 
   return (
@@ -154,7 +155,7 @@ export default function Dashboard() {
 
       <div className="min-w-0 flex-1">
         <header className="flex items-center gap-4 border-b border-black/10 bg-white/60 px-5 py-3 backdrop-blur">
-          <button type="button" onClick={() => setSidebar((v) => !v)} aria-label="Toggle sidebar" className="hidden rounded p-1 text-lg hover:bg-gray-100 md:block">◧</button>
+          <button type="button" onClick={() => setSidebar((v) => !v)} aria-label="Toggle sidebar" className="hidden rounded p-1 text-lg hover:bg-gray-100 md:block"><PanelLeft size={18} /></button>
           <span className="text-sm font-medium">Dashboard</span>
           <div className="ml-auto flex w-full max-w-xs items-center gap-2 rounded-lg border border-black bg-white px-3 py-1.5 focus-within:border-black focus-within:ring-4 focus-within:ring-gray-100">
             <input ref={searchRef} value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search..." aria-label="Search websites" className="min-w-0 flex-1 bg-transparent text-sm outline-none" />
@@ -168,7 +169,7 @@ export default function Dashboard() {
               <h1 className="text-2xl font-bold">Welcome back, {name.split(' ')[0]}</h1>
               <p className="mt-1 text-gray-500">Here&apos;s what&apos;s happening with your websites.</p>
             </div>
-            <button type="button" onClick={() => { setShowCreate((v) => !v); if (!showCreate) setTimeout(() => document.getElementById('create-website')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 0); }} className="rounded-xl bg-black px-4 py-2 text-sm font-medium text-white shadow-lg shadow-gray-300/50 hover:bg-gray-700">＋ Create Website</button>
+            <button type="button" onClick={() => { setShowCreate((v) => !v); if (!showCreate) setTimeout(() => document.getElementById('create-website')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 0); }} className="rounded-xl bg-black px-4 py-2 text-sm font-medium text-white shadow-lg shadow-gray-300/50 hover:bg-gray-700"><Plus size={16} className="inline align-[-2px]" aria-hidden="true" /> Create Website</button>
           </div>
 
           {showCreate && (

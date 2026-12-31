@@ -1,4 +1,5 @@
 'use client';
+import { ArrowRight } from 'lucide-react';
 
 import { Suspense, useEffect, useState } from 'react';
 import Link from 'next/link';
@@ -31,9 +32,9 @@ function Icon({ name }) {
   );
 }
 
-const tile = 'flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-indigo-100 text-[#5048E5]';
-const card = 'rounded-2xl border border-indigo-100 bg-white shadow-lg shadow-indigo-200/40';
-const outline = 'inline-flex items-center gap-2 rounded-lg border border-indigo-100 bg-white px-4 py-2 text-sm font-medium text-[#5048E5] hover:bg-indigo-50';
+const tile = 'flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-gray-100 text-black';
+const card = 'rounded-xl border border-black bg-white shadow-lg p-5';
+const outline = 'inline-flex items-center gap-2 rounded-lg border border-black bg-white px-4 py-2 text-sm font-medium text-black hover:bg-gray-100';
 
 export default function WebsitePage() {
   return (
@@ -126,15 +127,15 @@ const publishWebsite = async () => {
 
   return (
     <DashboardShell websiteId={websiteId}>
-      <div className="rounded-3xl bg-gradient-to-br from-[#C7D2FE] via-[#E9D5FF] to-[#BAE6FD] p-3 sm:p-6">
+      <div className="rounded-xl border border-black bg-white p-3 sm:p-6">
         <div className={`${card} mb-6 flex flex-wrap items-center justify-between gap-4 p-5`}>
           <div>
-            <h1 className="text-2xl font-bold text-gray-950">{website.name}</h1>
+            <h1 className="text-2xl font-bold text-black">{website.name}</h1>
             <p className="text-sm text-gray-500">/{website.slug} · {website.status} · {website.description || 'No description'}</p>
           </div>
           <div className="flex flex-wrap gap-2">
             {website?.status === 'published' && <a href={`/${website.slug}`} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 rounded-lg bg-black px-4 py-2 text-sm font-medium text-white shadow-md hover:bg-gray-700"><Icon name="Preview" />Preview site</a>}
-            <button type="button" onClick={publishWebsite} disabled={publishing || !website} className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium text-white shadow-md ${website?.status === 'published' ? 'bg-red-600 hover:bg-red-700' : 'bg-emerald-600 hover:bg-emerald-700'}`}>{publishing ? 'Working...' : website?.status === 'published' ? 'Unpublish' : 'Publish'}</button>
+            <button type="button" onClick={publishWebsite} disabled={publishing || !website} className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium text-white shadow-md ${website?.status === 'published' ? 'bg-red-600 hover:bg-red-700' : 'bg-black hover:bg-gray-700'}`}>{publishing ? 'Working...' : website?.status === 'published' ? 'Unpublish' : 'Publish'}</button>
             <Link href={`/builder/${websiteId}`} className={outline}><Icon name="Builder" />Visual builder</Link>
           </div>
         </div>
@@ -151,7 +152,7 @@ const publishWebsite = async () => {
                 <p className="text-sm text-gray-500">{c.label}</p>
                 <span className={tile}><Icon name={c.label} /></span>
               </div>
-              <p className="mt-2 text-3xl font-bold text-gray-950">{c.value}</p>
+              <p className="mt-2 text-3xl font-bold text-black">{c.value}</p>
               <p className="text-xs text-gray-500">{c.sub}</p>
             </div>
           ))}
@@ -159,13 +160,13 @@ const publishWebsite = async () => {
 
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {modules.map((m) => (
-            <Link key={m.href} href={m.href} className={`${card} flex items-center gap-4 p-5 transition hover:-translate-y-1 hover:border-[#5048E5] motion-reduce:transform-none`}>
+            <Link key={m.href} href={m.href} className={`${card} flex items-center gap-4 p-5 transition hover:-translate-y-1 hover:border-black motion-reduce:transform-none`}>
               <span className={tile}><Icon name={m.label} /></span>
               <div className="min-w-0 flex-1">
                 <p className="font-semibold text-gray-900">{m.label}</p>
                 <p className="mt-0.5 text-sm text-gray-500">{m.description}</p>
               </div>
-              <span aria-hidden="true" className="text-[#5048E5]">→</span>
+              <span aria-hidden="true" className="text-black"><ArrowRight size={16} /></span>
             </Link>
           ))}
         </div>

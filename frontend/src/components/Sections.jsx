@@ -5,6 +5,8 @@
     import Element from './Element';
 import { rich } from './rich';
     import { ELEMENTS, LAYOUTS } from './elements';
+import { ICONS } from './icons';
+import { fontImport, fontStack } from '@/lib/fonts';
 
     const item = 'Title one | Description | \nTitle two | Description | \nTitle three | Description | ';
     export const KINDS = {
@@ -77,6 +79,11 @@ const contentStyle = {
     return forced || screen;
     }
 
+    function Glyph({ name, size }) {
+    const Icon = ICONS[name];
+    return Icon ? <Icon size={size} style={{ display: 'inline-block' }} aria-hidden="true" /> : name;
+    }
+
     function Heading({ c, size }) {
     const words = c.highlight?.trim();
     const parts = words ? c.heading.split(words) : [c.heading];
@@ -130,26 +137,54 @@ export default function Section({ section, device, websiteId, wrap, framed }) {
     const dd = d || {};
     const cc = c || {};
     const aa = adv || {};
-    const base = SIZES[dd.size] || SIZES.Normal;
+    const sizeName = dd.sizes?.[screen] || dd.sizes?.desktop || dd.size;
+    const base = SIZES[sizeName] || SIZES.Normal;
     const mobile = screen === 'mobile';
     const collapsed = !!dd.collapsed;
     const sz = getSize(dd, screen);
     const data = Object.fromEntries((aa.attrs || []).filter((a) => a.n).map((a) => [`data-${a.n.toLowerCase().replace(/[^a-z0-9-]/g, '')}`, a.v]));
-    const background = dd.bg === 'color' ? dd.bgColor : dd.bg === 'image' && dd.bgImage ? `url("${dd.bgImage}") center/cover` : 'transparent';
+    const hasImage = dd.bg === 'image' && !!dd.bgImage;
+    const background = dd.bg === 'color' ? dd.bgColor : 'transparent';
+    const effect = hasImage ? dd.overlay : '';
+    const strength = dd.overlayStrength ?? 50;
+    const textColor = dd.color || (effect === 'dark' ? '#ffffff' : undefined);
+    const align = dd.headerAlign || dd.align;
+    const padX = dd.padX === '' || dd.padX == null ? 24 : Number(dd.padX);
+    const layer = { position: 'absolute', inset: 0 };
+    const backdrop = hasImage && (
+        <div aria-hidden="true" style={{ ...layer, zIndex: -1, overflow: 'hidden', borderRadius: 'inherit', pointerEvents: 'none' }}>
+            <div style={{ ...layer, inset: effect === 'blur' ? -32 : 0, background: `url("${dd.bgImage}") center/cover`, filter: effect === 'blur' ? `blur(${strength / 5}px)` : undefined }} />
+            {effect === 'dark' && <div style={{ ...layer, background: `rgba(0,0,0,${strength / 100})` }} />}
+        </div>
+    );
     const button = cc.button && <a href={link(cc.link, websiteId)} className="cms-btn" style={{ marginTop: 16 }}>{cc.button}</a>;
     const split = kind === 'hero' || kind === 'imageText';
     const rows = (cc.items || '').split('\n').filter(Boolean).map((l) => l.split('|').map((x) => x.trim()));
-    const flexAlign = { left: 'flex-start', center: 'center', right: 'flex-end' }[dd.align];
+    const flexAlign = { left: 'flex-start', center: 'center', right: 'flex-end' }[align];
     const own = ['button', 'submit', 'picture', 'icon'].includes(kind) && { alignItems: flexAlign || 'flex-start' };
-    const btnCss = dd.buttonColor && <style>{`.s-${section.id} .cms-btn{background:${dd.buttonColor.replace(/[^#\w]/g, '')} !important;color:#fff !important}`}</style>;
+    const maxContent = { narrow: 560, normal: 760, wide: 960 }[dd.contentWidth];
+    const at = `.s-${section.id}`;
+    const hasFont = dd.font && dd.font !== 'inherit';
+    const rules = [
+        hasFont && fontImport(dd.font),
+        hasFont && `${at} :is(h1,h2,h3,h4,h5,h6,button,input,select,textarea){font-family:inherit}`,
+        dd.buttonColor && `${at} .cms-btn{background:${dd.buttonColor.replace(/[^#\w]/g, '')} !important;color:#fff !important}`,
+        textColor && `${at} a:not(.cms-btn){color:inherit}`,
+        ['left', 'center', 'right'].includes(align) && `${at},${at} *{text-align:${align} !important}`,
+        sizeName && sizeName !== 'Normal' && `${at} h3{font-size:1.5em}${at} :is(h4,h5,h6){font-size:1.15em}`,
+    ].filter(Boolean).join('');
+    const btnCss = rules && <style>{rules}</style>;
+    // one wrapper controls content width for every kind of section
+    const limit = (node) => <div style={{ width: '100%', minWidth: 0, maxWidth: maxContent, marginLeft: 'auto', marginRight: 'auto', display: 'flex', flexDirection: 'column' }}>{node}</div>;
     const cls = `s-${section.id} ${aa.className || ''}`;
     const px = (v) => (/^\d+(\.\d+)?$/.test(v) ? `${v}px` : v || undefined);
     const shellStyle = {
-        background, color: dd.color || undefined, fontFamily: dd.font || 'inherit', fontSize: base,
-        padding: `${dd.pad?.[screen] ?? 24}px ${dd.padX ?? 24}px`, display: dd.display === 'none' ? 'none' : 'flex', flexDirection: 'column',
-        justifyContent: dd.vertical || undefined, textAlign: dd.align || undefined, borderRadius: Number(dd.radius) || undefined,
+        background, color: textColor, fontFamily: fontStack(dd.font), fontSize: base, position: 'relative', isolation: 'isolate',
+        padding: `${dd.padTop?.[screen] ?? dd.pad?.[screen] ?? 24}px ${dd.padX ?? 24}px ${dd.padBottom?.[screen] ?? dd.pad?.[screen] ?? 24}px`,
+        marginTop: Number(dd.marginTop) || undefined, marginBottom: Number(dd.marginBottom) || undefined, display: dd.display === 'none' ? 'none' : 'flex', flexDirection: 'column',
+        justifyContent: dd.vertical || undefined, textAlign: align || undefined, borderRadius: Number(dd.radius) || undefined,
         border: Number(dd.borderWidth) ? `${Number(dd.borderWidth)}px solid ${dd.borderColor || '#d1d5db'}` : undefined,
-        boxShadow: dd.shadow ? '0 8px 24px #0002' : undefined,
+        boxShadow: dd.shadow ? { s: '0 2px 6px #0002', l: '0 18px 48px #0004' }[dd.shadow] || '0 8px 24px #0002' : undefined,
         // height is a floor, so content is never clipped or overlapped
         ...(wrap || framed ? { width: '100%' } : boxStyle(dd, screen)),
         minWidth: wrap ? 0 : px(sz.minWidth) || 0, minHeight: px(sz.height) || px(sz.minHeight) || 0,
@@ -160,7 +195,7 @@ export default function Section({ section, device, websiteId, wrap, framed }) {
     const content = (
         <div style={contentStyle}>
             {collapsed ? (
-                <div style={{ textAlign: 'center', padding: '8px 0' }}>
+                <div style={{ textAlign: align || 'center', padding: '8px 0' }}>
                     <Heading c={c} size={base * (mobile ? 1.5 : 2)} />
                 </div>
             ) : split ? (
@@ -169,7 +204,7 @@ export default function Section({ section, device, websiteId, wrap, framed }) {
                     {c.image && <img src={c.image} alt={c.alt} style={{ flex: mobile ? 'none' : '1 1 260px', minWidth: 0, width: '100%', height: 'auto', maxWidth: '100%', objectFit: 'contain', borderRadius: 12 }} />}
                 </div>
             ) : (
-                <div style={{ textAlign: dd.align || 'center', width: '100%', minWidth: 0 }}>
+                <div style={{ textAlign: align || 'center', width: '100%', minWidth: 0 }}>
                     <Heading c={c} size={base * 2} />
                     {c.text && <p style={{ overflowWrap: 'break-word' }}>{rich(c.text)}</p>}
                     {button}
@@ -177,7 +212,7 @@ export default function Section({ section, device, websiteId, wrap, framed }) {
                         <div style={{ display: 'grid', gap: 20, marginTop: 24, width: '100%', gridTemplateColumns: 'repeat(auto-fit, minmax(min(220px, 100%), 1fr))' }}>
                             {rows.map(([title, text, media], i) => (
                                 <div key={i} style={{ border: '1px solid #e5e7eb', borderRadius: 12, padding: 20, minWidth: 0 }}>
-                                    {media && (kind === 'features' ? <div style={{ fontSize: 32 }}>{media}</div> : <img src={media} alt={title} style={{ width: '100%', height: 'auto', maxWidth: '100%', objectFit: 'cover', borderRadius: 8 }} />)}
+                                    {media && (kind === 'features' ? <div style={{ fontSize: 32 }}><Glyph name={media} size={32} /></div> : <img src={media} alt={title} style={{ width: '100%', height: 'auto', maxWidth: '100%', objectFit: 'cover', borderRadius: 8 }} />)}
                                     <strong style={{ overflowWrap: 'break-word' }}>{title}</strong>
                                     <p style={{ overflowWrap: 'break-word' }}>{text}</p>
                                 </div>
@@ -190,12 +225,12 @@ export default function Section({ section, device, websiteId, wrap, framed }) {
     );
     if (ELEMENTS[kind]) {
         return (
-            <div {...data} id={adv.anchor || undefined} className={cls} style={shellStyle}>{btnCss}
-                {LAYOUTS.includes(kind)
+            <div {...data} id={aa.anchor || undefined} className={cls} style={shellStyle}>{btnCss}{backdrop}
+                {limit(LAYOUTS.includes(kind)
                     ? <Layout section={section} device={device} screenName={screen} mobile={mobile} websiteId={websiteId} wrap={wrap} />
-                    : <div style={{ ...contentStyle, ...own }}><Element kind={kind} c={c} id={section.id} websiteId={websiteId} /></div>}
+                    : <div style={{ ...contentStyle, ...own }}><Element kind={kind} c={c} id={section.id} websiteId={websiteId} /></div>)}
             </div>
         );
     }
-    return <section {...data} id={adv.anchor || undefined} className={cls} style={shellStyle}>{btnCss}{content}</section>;
+    return <section {...data} id={aa.anchor || undefined} className={cls} style={shellStyle}>{btnCss}{backdrop}{limit(content)}</section>;
 }

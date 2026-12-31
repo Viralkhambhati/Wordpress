@@ -1,4 +1,5 @@
 'use client';
+import { Check } from 'lucide-react';
 
 import { Suspense, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
@@ -18,9 +19,9 @@ const formatSize = (bytes) => {
   return `${n.toFixed(1)} ${units[i]}`;
 };
 
-const card = 'rounded-2xl border border-indigo-100 bg-white shadow-lg shadow-indigo-200/40';
-const primary = 'inline-flex cursor-pointer items-center gap-2 rounded-lg bg-[#5048E5] px-4 py-2 text-sm font-medium text-white shadow-md shadow-indigo-300/50 hover:bg-[#4038C9]';
-const small = 'inline-flex items-center gap-1.5 rounded-lg border border-indigo-100 bg-white px-3 py-1.5 text-xs font-medium text-[#5048E5] hover:bg-indigo-50';
+const card = 'rounded-xl border border-black bg-white shadow-lg p-5';
+const primary = 'inline-flex cursor-pointer items-center gap-2 rounded-lg bg-black px-4 py-2 text-sm font-medium text-white shadow-md hover:bg-gray-700';
+const small = 'inline-flex items-center gap-1.5 rounded-lg border border-black bg-white px-3 py-1.5 text-xs font-medium text-black hover:bg-gray-50';
 const danger = `${small} !border-red-200 !text-red-600 hover:!bg-red-50`;
 
 const ICONS = {
@@ -116,10 +117,10 @@ function MediaLibrary() {
 
   return (
     <DashboardShell websiteId={websiteId}>
-      <div className="rounded-3xl bg-gradient-to-br from-[#C7D2FE] via-[#E9D5FF] to-[#BAE6FD] p-3 sm:p-6">
+      <div className="rounded-xl border border-black p-3 sm:p-6">
         <div className={`${card} mb-6 flex flex-wrap items-center justify-between gap-3 p-5`}>
           <div>
-            <h1 className="text-2xl font-bold text-gray-950">Media Library</h1>
+            <h1 className="text-2xl font-bold text-black">Media Library</h1>
             <p className="text-sm text-gray-500">Upload images, edit alt text, select and reuse them across your site.</p>
           </div>
           <label className={primary}>
@@ -128,21 +129,20 @@ function MediaLibrary() {
           </label>
         </div>
 
-        {error && <div role="alert" className="mb-4 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</div>}
-        {notice && <div className="mb-4 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-700">{notice}</div>}
+        {error && <div role="alert" className="mb-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</div>}
+        {notice && <div className="mb-4 rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-700">{notice}</div>}
 
-        <div className="mb-4 flex items-center gap-2 rounded-xl border border-indigo-100 bg-white px-4 py-3 text-gray-400 focus-within:border-[#5048E5] focus-within:ring-4 focus-within:ring-indigo-100">
+        <div className="mb-4 flex items-center gap-2 rounded-lg border border-gray-200 bg-white px-4 py-3 text-gray-600 focus-within:border-black focus-within:ring-2 focus-within:ring-black">
           <Icon name="search" size={18} />
-          <input aria-label="Search media" placeholder="Search by filename or alt text..." value={query} onChange={(e) => setQuery(e.target.value)} className="w-full bg-transparent text-sm text-gray-900 outline-none" />
+          <input aria-label="Search media" placeholder="Search by filename or alt text..." value={query} onChange={(e) => setQuery(e.target.value)} className="w-full bg-transparent text-sm text-black outline-none" />
         </div>
 
         {selected && (
           <div className={`${card} mb-6 flex flex-wrap items-center gap-4 p-4`}>
-            <img src={selected.url} alt={selected.alt || selected.originalName} className="h-24 w-24 rounded-xl border border-indigo-100 object-cover" />
+            <img src={selected.url} alt={selected.alt || selected.originalName} className="h-24 w-24 rounded-lg border border-black object-cover" />
             <div className="min-w-0 flex-1">
               <p className="truncate font-medium text-gray-900">{selected.originalName}</p>
-              <p className="text-xs text-gray-500">{selected.mimeType} · {formatSize(selected.size)} · /{(selected.url || '').split('/').pop()}</p>
-              <p className="mt-1 break-all text-xs text-gray-500">{selected.url}</p>
+              <p className="text-xs text-gray-500">{selected.mimeType} · {formatSize(selected.size)}</p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
               {insertTarget ? (
@@ -159,32 +159,24 @@ function MediaLibrary() {
 
         {filtered.length === 0 ? (
           <div className={`${card} flex flex-col items-center gap-3 p-10 text-center`}>
-            <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-indigo-100 text-[#5048E5]"><Icon name="image" size={26} /></span>
+            <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-gray-100 text-black"><Icon name="image" size={20} /></span>
             <p className="text-gray-600">{query ? 'No media matches your search.' : 'No media yet. Upload your first image.'}</p>
           </div>
         ) : (
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
             {filtered.map((f) => (
-              <div key={f.id} className={`${card} p-3 ${selectedId === f.id ? 'ring-2 ring-[#5048E5]' : ''}`}>
+              <div key={f.id} className={`${card} p-4 ${selectedId === f.id ? 'ring-2 ring-black' : ''}`}>
                 <div className="relative">
-                  <img src={f.url} alt={f.alt || f.originalName} className="h-40 w-full rounded-xl object-cover" />
-                  <button type="button" onClick={() => setSelectedId(f.id)} className={`absolute right-2 top-2 rounded-lg px-3 py-1 text-xs font-medium shadow ${selectedId === f.id ? 'bg-[#5048E5] text-white' : 'bg-white/90 text-gray-700'}`}>
-                    {selectedId === f.id ? '✓ Selected' : 'Select'}
+                  <img src={f.url} alt={f.alt || f.originalName} className="h-40 w-full rounded-lg object-cover" />
+                  <button type="button" onClick={() => setSelectedId(f.id)} className={`absolute right-2 top-2 rounded px-3 py-1 text-xs font-medium shadow ${selectedId === f.id ? 'bg-black text-white' : 'bg-white/90 text-black'}`}>
+                    {selectedId === f.id ? <><Check size={14} className="inline" /> Selected</> : 'Select'}
                   </button>
                 </div>
                 <div className="mt-3 space-y-1">
-                  <p className="truncate text-sm font-medium text-gray-900">{f.originalName}</p>
+                  <p className="truncate text-sm font-medium text-black">{f.originalName}</p>
                   <p className="text-xs text-gray-500">{f.mimeType} · {formatSize(f.size)}</p>
-                  {/* <input
-                    value={f.alt || ''}
-                    placeholder="Alt text"
-                    onChange={(e) => setFiles((prev) => prev.map((item) => (item.id === f.id ? { ...item, alt: e.target.value } : item)))}
-                    onBlur={(e) => updateAlt(f, e.target.value)}
-                    className="w-full rounded-lg border border-gray-200 bg-slate-50 px-3 py-1.5 text-xs outline-none focus:border-[#5048E5] focus:ring-4 focus:ring-indigo-100"
-                  /> */}
                 </div>
                 <div className="mt-3 flex items-center justify-between gap-2">
-                  {/* <Link href={f.url} target="_blank" rel="noopener noreferrer" className={small}><Icon name="open" />Open</Link> */}
                   <button type="button" onClick={() => remove(f)} className={danger}><Icon name="trash" />Delete</button>
                 </div>
               </div>

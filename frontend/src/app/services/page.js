@@ -1,34 +1,40 @@
-import Link from 'next/link';
+'use client';
 
-const plans = [
-  { name: 'Starter', price: '$9/mo', desc: '1 website, 5 pages, 1GB storage', icon: '✦' },
-  { name: 'Pro', price: '$19/mo', desc: '5 websites, 20 pages, 10GB storage', icon: '⚡', featured: true },
-  { name: 'Business', price: '$49/mo', desc: 'Unlimited websites, pages, 50GB storage', icon: '◆' },
-];
+import Link from 'next/link';
+import { useEffect, useState } from 'react';
+import SiteNav from '@/components/SiteNav';
+import { api } from '@/lib/api';
 
 export default function Services() {
-  return (
-    <div className="flex min-h-screen bg-white p-2 sm:p-8">
-      <div className="mx-auto flex w-full max-w-[1300px] flex-col rounded-xl border border-black bg-white p-5 sm:p-6">
-        <nav className="flex items-center justify-between px-3 pb-5 pt-1">
-          <Link href="/" className="text-2xl font-extrabold tracking-tighter text-black">CMS Builder.</Link>
-          <Link href="/" className="rounded-lg border border-black bg-white px-4 py-2.5 text-sm font-medium text-black hover:border-black hover:text-black">Home</Link>
-        </nav>
+  const [services, setServices] = useState(null);
+  const [error, setError] = useState('');
 
-        <main className="flex flex-1 flex-col justify-center rounded-xl bg-white px-4 py-12">
-          <h1 className="text-center text-4xl font-semibold tracking-tight text-black">Services &amp; Pricing</h1>
-          <div className="mx-auto mt-10 grid w-full max-w-4xl gap-6 md:grid-cols-3">
-            {plans.map((p) => (
-              <div key={p.name} className={`rounded-xl p-7 shadow-sm border border-black transition hover:-translate-y-1 ${p.featured ? 'bg-black text-white' : 'bg-white text-black'}`}>
-                <span aria-hidden="true" className={`flex h-12 w-12 items-center justify-center rounded-xl text-xl ${p.featured ? 'bg-white text-black' : 'bg-gray-100 text-black'}`}>{p.icon}</span>
-                <h3 className="mt-5 text-xl font-bold">{p.name}</h3>
-                <p className={`mt-2 text-3xl font-bold ${p.featured ? 'text-white' : 'text-black'}`}>{p.price}</p>
-                <p className={`mt-3 text-sm ${p.featured ? 'text-gray-300' : 'text-gray-600'}`}>{p.desc}</p>
+  useEffect(() => {
+    api.public.services().then(setServices).catch((e) => setError(e.message));
+  }, []);
+
+  return (
+    <div className="min-h-screen bg-white text-black">
+      <SiteNav current="/services" />
+      <main className="mx-auto max-w-5xl px-5 py-14">
+        <h1 className="text-4xl font-bold tracking-tight sm:text-6xl">Services</h1>
+        <p className="mt-3 max-w-xl">Choose a service and send us a message about it.</p>
+        {error && <p role="alert" className="mt-8 border-l-4 border-black pl-4">{error}</p>}
+        {!error && !services && <p className="mt-8">Loading...</p>}
+        {services?.length === 0 && <p className="mt-8 border border-dashed border-black p-10 text-center">No services have been added yet.</p>}
+        <ul className="mt-10 border-t border-black">
+          {services?.map((s) => (
+            <li key={s.id} className="grid items-center gap-3 border-b border-black py-6 sm:grid-cols-[1fr_auto_auto] sm:gap-8">
+              <div className="min-w-0 break-words">
+                <h2 className="text-2xl font-semibold">{s.name}</h2>
+                <p className="mt-1">{s.description}</p>
               </div>
-            ))}
-          </div>
-        </main>
-      </div>
+              <p className="text-2xl font-bold">{s.price}</p>
+              <Link href={`/contact?service=${encodeURIComponent(s.name)}`} className="justify-self-start rounded-lg bg-black px-5 py-2.5 text-sm font-medium text-white">Enquire</Link>
+            </li>
+          ))}
+        </ul>
+      </main>
     </div>
   );
 }
