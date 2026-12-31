@@ -18,7 +18,7 @@ export const EMPTY = {
   news: { show: true, heading: 'Subscribe to our newsletter', text: 'Get updates in your inbox.', placeholder: "What's your e-mail?" },
   footer: { logo: '', alt: '', address: '', company: '', country: '', copyright: 'All rights reserved.', year: '2026', legal: '' },
 };
-export const TYPES = { filled: 'bg-violet-600 text-white', dark: 'bg-gray-900 text-white', outline: 'border border-gray-900', text: 'underline' };
+export const TYPES = { filled: 'bg-black text-white', dark: 'bg-gray-900 text-white', outline: 'border border-black', text: 'underline' };
 const tab = (on) => (on ? { target: '_blank', rel: 'noreferrer' } : {});
 
 function Menu({ items, websiteId, stack }) {
@@ -46,7 +46,7 @@ export function SiteHeader({ chrome, name, navigation = [], websiteId }) {
   const links = chrome.menus?.main?.length ? chrome.menus.main : chrome.links.length ? chrome.links : navigation;
   const mobile = chrome.menus?.mobile?.length ? chrome.menus.mobile : links;
   return (
-    <header className="flex flex-wrap items-center justify-between gap-4 border-b border-gray-100 bg-white px-6 py-4 text-gray-900">
+    <header className="flex flex-wrap items-center justify-between gap-4 border-b border-black bg-white px-6 py-4 text-gray-900">
       <a href={link('/', websiteId)}>{chrome.logo ? <img src={chrome.logo} alt={chrome.alt || name} className="max-h-11" /> : <b className="text-xl">{name}</b>}</a>
       <nav className="hidden text-sm md:block"><Menu items={links} websiteId={websiteId} /></nav>
       <button type="button" className="md:hidden" aria-label="Menu" onClick={() => setOpen(!open)}>☰</button>
@@ -79,7 +79,7 @@ export function SiteFooter({ chrome, name, websiteId, base = websiteId }) {
           <p className="mb-4">{n.text}</p>
           <form onSubmit={subscribe} className="flex gap-2">
             <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder={n.placeholder} className="min-w-0 flex-1 rounded-md bg-white px-3 py-2 text-gray-900" />
-            <button type="submit" className="rounded-md bg-violet-600 px-4 text-white">Subscribe</button>
+            <button type="submit" className="rounded-md bg-black px-4 text-white">Subscribe</button>
           </form>
           <p className="mt-2">{message}</p>
         </div>

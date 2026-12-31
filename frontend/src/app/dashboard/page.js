@@ -15,18 +15,16 @@ const nav = [
 ];
 
 const statusOf = (w) => String(w.status || 'draft').toLowerCase();
-const action = 'rounded-lg border border-indigo-100 px-3 py-1.5 text-xs font-medium text-[#5048E5] hover:bg-indigo-50';
+const action = 'rounded-lg border border-black px-3 py-1.5 text-xs font-medium text-black hover:bg-gray-100';
 
 function Badge({ status }) {
-  const color = status === 'published'
-    ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
-    : 'border-amber-200 bg-amber-50 text-amber-700';
+  const color = 'border-gray-200 bg-gray-100 text-gray-700';
   return <span className={`rounded-full border px-3 py-0.5 text-xs font-medium capitalize ${color}`}>{status}</span>;
 }
 
 function WebsiteList({ title, subtitle, items, empty }) {
   return (
-    <section className="rounded-2xl border border-indigo-100 bg-white p-5 shadow-lg shadow-indigo-200/40">
+    <section className="rounded-2xl border border-black bg-white p-5 shadow-lg shadow-gray-200/40">
       <h2 className="text-lg font-semibold text-gray-900">{title}</h2>
       <p className="text-sm text-gray-500">{subtitle}</p>
       {items.length === 0 ? (
@@ -127,9 +125,9 @@ export default function Dashboard() {
   ];
 
   return (
-    <div className="flex min-h-screen bg-gradient-to-br from-[#C7D2FE] via-[#E9D5FF] to-[#BAE6FD] text-gray-900">
+    <div className="flex min-h-screen bg-white text-gray-900">
       {sidebar && (
-        <aside className="sticky top-0 hidden h-screen w-64 shrink-0 flex-col border-r border-white bg-white/60 p-3 backdrop-blur md:flex">
+        <aside className="sticky top-0 hidden h-screen w-64 shrink-0 flex-col border-r border-black/10 bg-white/60 p-3 backdrop-blur md:flex">
           <Link href="/" className="px-2 py-3 text-2xl font-extrabold tracking-tight">CMS Builder.</Link>
           <nav className="mt-4 space-y-1">
             {nav.map((item) => (
@@ -137,7 +135,7 @@ export default function Dashboard() {
                 key={item.href}
                 href={item.href}
                 aria-current={item.active ? 'page' : undefined}
-                className={`flex items-center gap-3 rounded-lg px-3 py-2 text-sm ${item.active ? 'bg-[#5048E5] font-medium text-white shadow-md shadow-indigo-200' : 'text-gray-700 hover:bg-indigo-50 hover:text-[#5048E5]'}`}
+                className={`flex items-center gap-3 rounded-lg px-3 py-2 text-sm ${item.active ? 'bg-black font-medium text-white shadow-md shadow-gray-200' : 'text-gray-700 hover:bg-gray-100 hover:text-black'}`}
               >
                 <span aria-hidden="true" className="w-4 text-center">{item.icon}</span>
                 {item.label}
@@ -145,7 +143,7 @@ export default function Dashboard() {
             ))}
           </nav>
           <div className="mt-auto flex items-center gap-3 p-2">
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-indigo-100 text-sm uppercase text-[#5048E5]">{name.slice(0, 2)}</span>
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gray-100 text-sm uppercase text-black">{name.slice(0, 2)}</span>
             <div className="min-w-0 flex-1">
               <p className="truncate text-sm font-medium">{name}</p>
               <button type="button" onClick={handleSignOut} className="text-xs text-gray-500 hover:text-gray-900">Sign out</button>
@@ -155,10 +153,10 @@ export default function Dashboard() {
       )}
 
       <div className="min-w-0 flex-1">
-        <header className="flex items-center gap-4 border-b border-white bg-white/60 px-5 py-3 backdrop-blur">
+        <header className="flex items-center gap-4 border-b border-black/10 bg-white/60 px-5 py-3 backdrop-blur">
           <button type="button" onClick={() => setSidebar((v) => !v)} aria-label="Toggle sidebar" className="hidden rounded p-1 text-lg hover:bg-gray-100 md:block">◧</button>
           <span className="text-sm font-medium">Dashboard</span>
-          <div className="ml-auto flex w-full max-w-xs items-center gap-2 rounded-lg border border-indigo-100 bg-white px-3 py-1.5 focus-within:border-[#5048E5] focus-within:ring-4 focus-within:ring-indigo-100">
+          <div className="ml-auto flex w-full max-w-xs items-center gap-2 rounded-lg border border-black bg-white px-3 py-1.5 focus-within:border-black focus-within:ring-4 focus-within:ring-gray-100">
             <input ref={searchRef} value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search..." aria-label="Search websites" className="min-w-0 flex-1 bg-transparent text-sm outline-none" />
             <kbd className="rounded bg-gray-100 px-1.5 py-0.5 text-[10px] text-gray-500">Ctrl K</kbd>
           </div>
@@ -170,11 +168,11 @@ export default function Dashboard() {
               <h1 className="text-2xl font-bold">Welcome back, {name.split(' ')[0]}</h1>
               <p className="mt-1 text-gray-500">Here&apos;s what&apos;s happening with your websites.</p>
             </div>
-            <button type="button" onClick={() => { setShowCreate((v) => !v); if (!showCreate) setTimeout(() => document.getElementById('create-website')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 0); }} className="rounded-xl bg-[#5048E5] px-4 py-2 text-sm font-medium text-white shadow-lg shadow-indigo-300/50 hover:bg-[#4038C9]">＋ Create Website</button>
+            <button type="button" onClick={() => { setShowCreate((v) => !v); if (!showCreate) setTimeout(() => document.getElementById('create-website')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 0); }} className="rounded-xl bg-black px-4 py-2 text-sm font-medium text-white shadow-lg shadow-gray-300/50 hover:bg-gray-700">＋ Create Website</button>
           </div>
 
           {showCreate && (
-            <div id="create-website" className="mt-6 rounded-2xl border border-indigo-100 bg-white p-5 shadow-lg shadow-indigo-200/40">
+            <div id="create-website" className="mt-6 rounded-2xl border border-black bg-white p-5 shadow-lg shadow-gray-200/40">
               <h2 className="text-lg font-semibold text-gray-900">Create a website</h2>
               <form onSubmit={createWebsite} className="mt-3 flex flex-wrap items-end gap-3">
                 <Input value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="Website name" required className="max-w-sm" />
@@ -186,10 +184,10 @@ export default function Dashboard() {
 
           <div className="mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
             {cards.map((c) => (
-              <div key={c.label} className="min-h-40 rounded-2xl border border-indigo-100 bg-white p-5 shadow-lg shadow-indigo-200/40">
+              <div key={c.label} className="min-h-40 rounded-2xl border border-black bg-white p-5 shadow-lg shadow-gray-200/40">
                 <div className="flex justify-between text-gray-500">
                   <p>{c.label}</p>
-                  <span aria-hidden="true" className="flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-100 text-[#5048E5]">{c.icon}</span>
+                  <span aria-hidden="true" className="flex h-9 w-9 items-center justify-center rounded-xl bg-gray-100 text-black">{c.icon}</span>
                 </div>
                 <p className="mt-6 text-4xl font-bold">{c.value}</p>
               </div>

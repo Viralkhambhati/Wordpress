@@ -51,6 +51,7 @@ function WebsiteHome() {
   const [website, setWebsite] = useState(null);
   const [counts, setCounts] = useState({ pages: 0, published: 0, media: 0, menus: 0, headers: 0, footers: 0 });
   const [error, setError] = useState('');
+  const [publishing, setPublishing] = useState(false);
 
   useEffect(() => {
     if (!user) return;
@@ -95,6 +96,20 @@ function WebsiteHome() {
     if (!loading && !user) router.replace('/login');
   }, [loading, user, router]);
 
+const publishWebsite = async () => {
+    if (!website) return;
+    setPublishing(true);
+    try {
+      const next = website.status === 'published' ? 'draft' : 'published';
+      const updated = await api.websites.update(websiteId, { status: next });
+      setWebsite((w) => ({ ...w, ...updated, status: next }));
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setPublishing(false);
+    }
+  };
+
   if (loading) return <div className="p-8 text-sm text-gray-500">Loading...</div>;
   if (!user) return null;
   if (!website && !error) return <div className="p-8 text-sm text-gray-500">Loading...</div>;
@@ -119,6 +134,7 @@ function WebsiteHome() {
           </div>
           <div className="flex flex-wrap gap-2">
             <a href={`/preview/${websiteId}`} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 rounded-lg bg-[#5048E5] px-4 py-2 text-sm font-medium text-white shadow-md shadow-indigo-300/50 hover:bg-[#4038C9]"><Icon name="Preview" />Preview site</a>
+            <button type="button" onClick={publishWebsite} disabled={publishing || !website} className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium text-white shadow-md ${website?.status === 'published' ? 'bg-red-600 hover:bg-red-700' : 'bg-emerald-600 hover:bg-emerald-700'}`}>{publishing ? 'Working...' : website?.status === 'published' ? 'Unpublish' : 'Publish'}</button>
             <Link href={`/builder/${websiteId}`} className={outline}><Icon name="Builder" />Visual builder</Link>
           </div>
         </div>

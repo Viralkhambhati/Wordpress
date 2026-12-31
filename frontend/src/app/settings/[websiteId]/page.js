@@ -10,11 +10,11 @@ import DashboardShell from '@/components/DashboardShell';
 
 const slugify = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
 
-const card = 'rounded-2xl border border-indigo-100 bg-white shadow-lg shadow-indigo-200/40';
-const field = 'mt-1 w-full rounded-xl border border-gray-200 bg-slate-50 px-4 py-2.5 text-sm text-gray-900 outline-none focus:border-[#5048E5] focus:bg-white focus:ring-4 focus:ring-indigo-100';
+const card = 'rounded-xl border border-black bg-white shadow-lg p-5';
+const field = 'mt-1 w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm text-gray-900';
 const label = 'block text-sm font-medium text-gray-700';
-const primary = 'rounded-lg bg-[#5048E5] px-4 py-2 text-sm font-medium text-white shadow-md shadow-indigo-300/50 hover:bg-[#4038C9] disabled:opacity-60';
-const small = 'inline-flex cursor-pointer items-center gap-2 rounded-lg border border-indigo-100 bg-white px-3 py-2 text-sm font-medium text-[#5048E5] hover:bg-indigo-50';
+const primary = 'rounded-lg bg-black px-4 py-2 text-sm font-medium text-white shadow-md hover:bg-gray-700 disabled:opacity-60';
+const small = 'inline-flex cursor-pointer items-center gap-2 rounded-lg border border-black bg-white px-3 py-2 text-sm font-medium text-black hover:bg-gray-100';
 
 export default function SiteSettingsPage() {
   return (
@@ -94,7 +94,7 @@ function SiteSettings() {
   const uploader = (type, title, src) => (
     <div className={`${card} p-5`}>
       <h2 className="mb-3 text-sm font-semibold text-gray-900">{title}</h2>
-      <div className="mb-3 flex h-24 items-center justify-center rounded-xl border-2 border-dashed border-indigo-200 bg-indigo-50/50">
+      <div className="mb-3 flex h-24 items-center justify-center rounded-xl border-2 border-dashed border-black bg-gray-100">
         {src
           ? <img src={src} alt={title} className={`object-contain ${type === 'logo' ? 'h-16 w-full p-2' : 'h-10 w-10'}`} />
           : <p className="text-sm text-gray-500">No {type} uploaded.</p>}
@@ -148,7 +148,7 @@ function SiteSettings() {
                   {pages.map((p) => <option key={p.id} value={p.id}>{p.title} (/{p.slug}) — {p.status}</option>)}
                 </select>
               </label>
-              <div className="flex flex-wrap items-center gap-3 border-t border-indigo-100 pt-4 sm:col-span-2">
+              <div className="flex flex-wrap items-center gap-3 border-t border-black pt-4 sm:col-span-2">
                 <button type="submit" disabled={saving} className={primary}>{saving ? 'Saving...' : 'Save settings'}</button>
                 <span className="text-xs text-gray-500">{pages.filter((p) => p.status === 'published').length} published / {pages.length} pages</span>
               </div>
@@ -165,7 +165,7 @@ function SiteSettings() {
                 <p><span className="text-gray-500">Homepage:</span> {pages.find((p) => String(p.id) === homepageId)?.title || '—'}</p>
                 <p><span className="text-gray-500">Status:</span> {website.status}</p>
               </div>
-              <a href={`/preview/${websiteId}`} target="_blank" rel="noopener noreferrer" className="mt-3 inline-block text-sm font-medium text-[#5048E5] hover:underline">Open website preview →</a>
+              <a href={`/preview/${websiteId}`} target="_blank" rel="noopener noreferrer" className="mt-3 inline-block text-sm font-medium text-black hover:underline">Open website preview →</a>
             </div>
           </div>
         </div>

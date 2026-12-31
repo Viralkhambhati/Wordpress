@@ -8,7 +8,10 @@ import { api } from '@/lib/api';
 import PublishSite from '@/components/PublishSite';
 import { themeCss } from '@/components/theme';
 import { EMPTY, SiteHeader, SiteFooter } from '@/components/Chrome';
-import Section, { KINDS, SIZES, createSection, getSize, setSize, boxStyle } from '@/components/Sections';
+import Section, { KINDS, SIZES, createSection, getSize, setSize, boxStyle, WRAPS } from '@/components/Sections';
+import { ListField, OPTIONS } from '@/components/ContentFields';
+import { Type, FormInput, Image as ImageIcon, Layout, Sparkles, Code, Briefcase, MousePointerClick, Layers } from 'lucide-react';
+import RichField from '@/components/RichField';
 
 const input = 'w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm text-gray-900';
 const btn = 'rounded-lg border border-gray-200 px-3 py-1.5 text-sm hover:bg-gray-50 disabled:opacity-40';
@@ -149,9 +152,13 @@ function Builder() {
     e.stopPropagation();
     const el = e.currentTarget.closest('[data-section-id]');
     const rect = el.getBoundingClientRect();
+    // the element that percentage widths are measured against
+    const inWrap = WRAPS.includes(findContainer(sections, s.id)?.parent?.kind);
+    const parentW = (inWrap ? el.parentElement.parentElement : el.parentElement).getBoundingClientRect().width;
     const sz = getSize(s.design, device);
     dragRef.current = {
       mode: 'resize',
+      parentW,
       id: s.id,
       direction,
       startX: e.clientX,
@@ -160,7 +167,7 @@ function Builder() {
       startHd: rect.height,
       startML: Number(sz.marginLeft) || 0,
       minW: parseFloat(sz.minWidth) || 40,
-      maxW: parseFloat(sz.maxWidth) || el.parentElement.getBoundingClientRect().width,
+      maxW: parseFloat(sz.maxWidth) || parentW,
       minH: parseFloat(sz.minHeight) || 40,
       maxH: parseFloat(sz.maxHeight) || Infinity,
       aspect: !!s.design.aspect,
@@ -185,7 +192,7 @@ function Builder() {
         for (let i = 0; i < els.length; i += 1) {
           if (d.list[i].id === d.id) continue;
           const r = els[i].getBoundingClientRect();
-          if (e.clientY < r.top + r.height / 2) { idx = i; dropY = r.top; break; }
+          if (e.clientY < r.top || (e.clientY < r.bottom && e.clientX < r.left + r.width / 2)) { idx = i; dropY = r.top; break; }
         }
         if (dropY == null && els.length) dropY = els[els.length - 1].getBoundingClientRect().bottom;
         const canvas = canvasRef.current?.getBoundingClientRect();
@@ -210,7 +217,12 @@ function Builder() {
         w = Math.max(d.minW, Math.min(d.maxW, w));
         h = Math.max(d.minH, Math.min(d.maxH, h));
         const patch = {};
-        if (/[ew]/.test(dir) || d.aspect) patch.width = `${Math.round(w)}px`;
+        if (/[ew]/.test(dir) || d.aspect) {
+          // saved as % so rows look the same on every screen; snap to common fractions
+          const pct = Math.min(100, (w / d.parentW) * 100);
+          const snap = [25, 33.33, 50, 66.66, 75, 100].find((v) => Math.abs(v - pct) < 2);
+          patch.width = `${snap ?? Math.round(pct * 100) / 100}%`;
+        }
         if (/[ns]/.test(dir) || d.aspect) patch.height = `${Math.round(h)}px`;
         if (dir.includes('w')) patch.marginLeft = Math.max(0, Math.round(d.startML + d.startWd - w));
         setDraft(edit(sections, d.id, (s) => ({ ...s, design: setSize(s.design, device, patch) })));
@@ -227,7 +239,7 @@ function Builder() {
         const to = currentDelta.dropIndex ?? d.index;
         if (to !== d.index) list = moveInList(list, d.id, to);
         const dx = currentDelta.dx || 0;
-        if (Math.abs(dx) > 8) list = edit(list, d.id, (s) => ({ ...s, design: setSize(s.design, device, { marginLeft: Math.max(0, Math.round(Number(getSize(s.design, device).marginLeft || 0) + dx)) }) }));
+        if (Math.abs(dx) > 8 && (to === d.index || to === d.index + 1)) list = edit(list, d.id, (s) => ({ ...s, design: setSize(s.design, device, { marginLeft: Math.max(0, Math.round(Number(getSize(s.design, device).marginLeft || 0) + dx)) }) }));
         const next = d.parentId ? edit(sections, d.parentId, (p) => ({ ...p, children: list })) : list;
         if (list !== d.list) setSections(next);
       } else if (currentDraft) {
@@ -285,14 +297,10 @@ function Builder() {
 
   const toolbar = (s) => {
     if (selected !== s.id) return null;
-    const sz = getSize(s.design, device);
     const applySize = (patch) => update(s.id, { design: setSize(s.design, device, patch) });
     return (
       <div className="absolute bottom-full left-0 z-40 mb-2 flex w-max max-w-xl flex-wrap items-center gap-1 rounded-lg border border-blue-200 bg-white px-2 py-1.5 shadow-xl">
         <button type="button" title="Move" className="rounded px-2 py-1 text-xs hover:bg-blue-50" onPointerDown={(e) => startMove(e, s)}>↔ Move</button>
-        <input className={`${input} w-20`} value={sz.width || ''} placeholder="Width" onChange={(e) => applySize({ width: e.target.value })} />
-        <input className={`${input} w-20`} value={sz.height || ''} placeholder="Height" onChange={(e) => applySize({ height: e.target.value })} />
-        {[['minWidth', 'Min W'], ['maxWidth', 'Max W'], ['minHeight', 'Min H'], ['maxHeight', 'Max H']].map(([k, label]) => <input key={k} className={`${input} w-20`} value={sz[k] || ''} placeholder={label} onChange={(e) => applySize({ [k]: e.target.value })} />)}
         <label className="flex items-center gap-1 text-xs"><input type="checkbox" checked={!!s.design.aspect} onChange={(e) => update(s.id, { design: { ...s.design, aspect: e.target.checked } })} />Ratio</label>
         <button type="button" title="Reset size" className="rounded px-2 py-1 text-xs hover:bg-blue-50" onClick={() => applySize({ width: '', height: '', marginLeft: 0 })}>Reset size</button>
         <button type="button" title={s.locked ? 'Unlock' : 'Lock'} onClick={() => update(s.id, { locked: !s.locked })} className={`rounded px-2 py-1 text-xs ${s.locked ? 'bg-amber-100 text-amber-800' : 'hover:bg-blue-50'}`}>{s.locked ? '🔓 Unlock' : '🔒 Lock'}</button>
@@ -352,7 +360,8 @@ function Builder() {
     const dragging = drag?.id === s.id && drag.mode === 'move';
     const parentId = findContainer(sections, s.id)?.parent?.id ?? 'root';
     const live = flatten(d_list).find((x) => x.id === s.id) || s;
-    const style = { ...boxStyle(live.design, device), ...(dragging && { transform: `translate(${delta.dx}px, ${delta.dy}px)`, zIndex: 50 }) };
+    const inWrap = WRAPS.includes(findContainer(sections, s.id)?.parent?.kind);
+    const style = { ...(inWrap ? { width: '100%' } : boxStyle(live.design, device)), ...(dragging && { transform: `translate(${delta.dx}px, ${delta.dy}px)`, zIndex: 50 }) };
     return (
       <div key={s.id} data-section-id={s.id} data-parent-id={parentId} className={`relative ${selectedHere ? 'ring-2 ring-blue-500' : ''}`} style={style}
         onPointerEnter={() => setHoverId(s.id)} onPointerLeave={() => setHoverId((h) => (h === s.id ? null : h))}
@@ -421,18 +430,28 @@ function Builder() {
       </header>
 
       <div className="flex min-h-0 flex-1">
-        <aside className="w-80 shrink-0 space-y-3 overflow-y-auto border-r p-4">
+        <aside className="w-80 shrink-0 flex flex-col border-r p-4">
           <Tabs items={['add', 'layers']} value={left} onChange={setLeft} />
-          {left === 'add' ? <>
-            <p className="text-xs text-gray-500">{current?.children ? `Adding inside: ${KINDS[current.kind].label}` : 'Adding to the page'}</p>
-            {current && <button type="button" className={btn} onClick={() => setSelected(null)}>Deselect (add to page)</button>}
-            <input className={input} placeholder="Search sections..." value={query} onChange={(e) => setQuery(e.target.value)} />
-            {Object.entries(KINDS).filter(([, k]) => k.label.toLowerCase().includes(query.toLowerCase())).map(([key, k]) => (
-              <button key={key} type="button" onClick={() => add(key)} className="block w-full rounded-xl border p-4 text-left hover:border-violet-400">
-                <b className="font-medium">{k.label}</b><span className="block text-sm text-gray-500">{k.hint}</span>
-              </button>
-            ))}
-          </> : sections.map((s, i) => layer(s, i, 0))}
+          <div className="mt-3 flex-1 overflow-y-auto space-y-3">
+            {left === 'add' ? <>
+              <p className="text-xs text-gray-500">{current?.children ? `Adding inside: ${KINDS[current.kind].label}` : 'Adding to the page'}</p>
+              {current && <button type="button" className={btn} onClick={() => setSelected(null)}>Deselect (add to page)</button>}
+              <input className={input} placeholder="Search sections..." value={query} onChange={(e) => setQuery(e.target.value)} />
+              {Object.entries(Object.entries(KINDS).reduce((acc, [key, k]) => { const g = k.group || 'Other'; (acc[g] = acc[g] || []).push([key, k]); return acc; }, {})).map(([group, items]) => (
+                <div key={group} className="space-y-2">
+                  <h3 className="flex items-center gap-2 text-xs font-semibold uppercase text-gray-500">
+                    {group === 'Basic' ? <Type size={14} /> : group === 'Form' ? <FormInput size={14} /> : group === 'Gallery & Media' ? <ImageIcon size={14} /> : group === 'Layout' ? <Layout size={14} /> : group === 'Content' ? <Sparkles size={14} /> : group === 'Interactive' ? <MousePointerClick size={14} /> : group === 'Business' ? <Briefcase size={14} /> : group === 'Advanced' ? <Code size={14} /> : <Layers size={14} />}
+                    {group}
+                  </h3>
+                  {items.filter(([, k]) => k.label.toLowerCase().includes(query.toLowerCase())).map(([key, k]) => (
+                    <button key={key} type="button" onClick={() => add(key)} className="block w-full rounded-xl border p-4 text-left hover:border-black">
+                      <b className="font-medium">{k.label}</b><span className="block text-sm text-gray-500">{k.hint}</span>
+                    </button>
+                  ))}
+                </div>
+              ))}
+            </> : <div>{sections.map((s, i) => layer(s, i, 0))}</div>}
+          </div>
         </aside>
 
         <main className="min-w-0 flex-1 overflow-auto bg-gray-50 p-4">
@@ -448,12 +467,14 @@ function Builder() {
               </div>
             )}
             {dropIndicator()}
+            <div className="flex flex-wrap items-start">
             {d_list.map((s) => {
               const node = view === 'website' && s.type === 'section' && !s.hidden && !s.adv.hide[device]
                 ? <Section section={s} device={device} websiteId={websiteId} wrap={wrap} />
                 : <div className="m-2 rounded-lg border border-dashed p-6 text-sm text-gray-500">{KINDS[s.kind]?.label || `Old element: ${s.type}`}{s.hidden || s.adv?.hide[device] ? ' (hidden)' : ''}</div>;
               return sectionCard(s, node);
             })}
+            </div>
             {framed && <div className="pointer-events-none"><SiteFooter chrome={chrome} name={site.name} websiteId={websiteId} /></div>}
           </div>
         </main>
@@ -479,24 +500,22 @@ function Builder() {
             </>}
           </> : current?.type !== 'section' ? <p className="text-sm text-gray-500">Select a section</p> : <>
             <Tabs items={['content', 'design', 'advanced']} value={sTab} onChange={setSTab} />
-            {sTab === 'content' && Object.entries(current.content).map(([k, v]) => (
-              <div key={current.id + k}>
-                {['image', 'before', 'after'].includes(k) ? imageField(k, v, group('content', k))
-                  : <Field label={k === 'highlight' ? 'Highlighted words' : k} value={v} onChange={group('content', k)} type={typeof v === 'boolean' ? 'checkbox' : ['heading', 'text', 'items', 'code'].includes(k) ? 'textarea' : 'text'} max={['heading', 'highlight'].includes(k) ? 160 : undefined} />}
-              </div>
-            ))}
+            {sTab === 'content' && Object.entries({ ...KINDS[current.kind]?.content, ...current.content }).map(([k, v]) => {
+              const set = (value) => update(current.id, { content: { ...KINDS[current.kind]?.content, ...current.content, [k]: value } });
+              return (
+                <div key={current.id + k}>
+                  {['image', 'before', 'after'].includes(k) ? imageField(k, v, set)
+                    : k === 'items' ? <ListField kind={current.kind} value={v} onChange={set} inputClass={input} btnClass={btn} upload={upload} pick={(done) => { mediaTarget.current = done; setMediaOpen(true); }} />
+                    : ['heading', 'text'].includes(k) && current.kind !== 'tooltip' ? <RichField label={current.kind === 'heading' ? 'Heading' : k} value={v} onChange={set} />
+                    : <Field label={k === 'highlight' ? 'Highlighted words' : k} value={v} onChange={set} options={OPTIONS[k]} type={typeof v === 'boolean' ? 'checkbox' : k === 'color' ? 'color' : k === 'date' ? 'datetime-local' : ['heading', 'text', 'code'].includes(k) ? 'textarea' : 'text'} />}
+                </div>
+              );
+            })}
             {sTab === 'design' && <>
-              <Field label="Display" value={current.design.display || 'block'} options={['block', 'flex', 'inline-block', 'grid', 'none']} onChange={group('design', 'display')} />
-              {current.design.display === 'flex' && <>
-                <Field label="Flex direction" value={current.design.flexDirection || 'row'} options={['row', 'column', 'row-reverse', 'column-reverse']} onChange={group('design', 'flexDirection')} />
-                <Field label="Justify content" value={current.design.justifyContent || 'start'} options={['start', 'center', 'end', 'between', 'around']} onChange={group('design', 'justifyContent')} />
-                <Field label="Align items" value={current.design.alignItems || 'start'} options={['start', 'center', 'end', 'stretch']} onChange={group('design', 'alignItems')} />
-                <Field label="Gap" type="number" value={current.design.gap ?? 16} onChange={group('design', 'gap')} />
-              </>}
-              {current.design.display === 'grid' && <>
-                <Field label="Gap" type="number" value={current.design.gap ?? 16} onChange={group('design', 'gap')} />
-              </>}
-              <Field label="Text align" value={current.design.textAlign || 'left'} options={['left', 'center', 'right']} onChange={group('design', 'textAlign')} />
+              <p className="text-sm">Section width ({device}): place sections side by side</p>
+              <div className="flex flex-wrap gap-1">{[['Full', '100%'], ['1/2', '50%'], ['1/3', '33.33%'], ['2/3', '66.66%'], ['1/4', '25%']].map(([label, width]) => <button key={label} type="button" className={btn} onClick={() => update(current.id, { design: setSize(current.design, device, { width, marginLeft: 0 }) })}>{label}</button>)}</div>
+              {[['align', 'Alignment', ['', 'left', 'center', 'right']], ['vertical', 'Vertical position (needs height)', ['', 'flex-start', 'center', 'flex-end']]].map(([k, label, options]) => <Field key={k} label={label} value={current.design[k]} options={options} onChange={group('design', k)} />)}
+              {[['padX', 'Side padding', 'number'], ['radius', 'Corner radius', 'number'], ['borderWidth', 'Border width', 'number'], ['borderColor', 'Border colour', 'color'], ['buttonColor', 'Button colour', 'color'], ['shadow', 'Shadow', 'checkbox']].map(([k, label, type]) => <Field key={k} label={label} type={type} value={current.design[k]} onChange={group('design', k)} />)}
               <Field label="Background" value={current.design.bg} options={['none', 'color', 'image']} onChange={group('design', 'bg')} />
               {current.design.bg === 'color' && <Field label="Background colour" type="color" value={current.design.bgColor} onChange={group('design', 'bgColor')} />}
               {current.design.bg === 'image' && imageField('Background image', current.design.bgImage, group('design', 'bgImage'))}
@@ -510,7 +529,6 @@ function Builder() {
               <Field label="Max width" value={getSize(current.design, device).maxWidth || ''} onChange={(v) => update(current.id, { design: setSize(current.design, device, { maxWidth: v }) })} placeholder="e.g. 1200px" />
               <Field label="Min height" value={getSize(current.design, device).minHeight || ''} onChange={(v) => update(current.id, { design: setSize(current.design, device, { minHeight: v }) })} placeholder="e.g. 100px" />
               <Field label="Max height" value={getSize(current.design, device).maxHeight || ''} onChange={(v) => update(current.id, { design: setSize(current.design, device, { maxHeight: v }) })} placeholder="e.g. 800px" />
-              <Field label="Overflow" value={current.design.overflow || 'hidden'} options={['hidden', 'auto', 'visible']} onChange={group('design', 'overflow')} />
               <Field label="Maintain aspect ratio" type="checkbox" value={!!current.design.aspect} onChange={(v) => group('design', 'aspect')(v)} />
               <Field label="Locked" type="checkbox" value={!!current.locked} onChange={(v) => update(current.id, { locked: v })} />
               <Field label="Collapse section" type="checkbox" value={current.design.collapsed || false} onChange={group('design', 'collapsed')} />

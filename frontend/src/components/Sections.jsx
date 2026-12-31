@@ -3,29 +3,31 @@
     import { useEffect, useState } from 'react';
     import { link } from './Chrome';
     import Element from './Element';
+import { rich } from './rich';
     import { ELEMENTS, LAYOUTS } from './elements';
 
     const item = 'Title one | Description | \nTitle two | Description | \nTitle three | Description | ';
     export const KINDS = {
     ...ELEMENTS,
-    hero: { label: 'Hero', hint: 'Heading, text, button and image', content: { heading: 'Your main headline', text: 'Supporting text', button: 'Get started', link: '#', image: '', alt: '' } },
-    imageText: { label: 'Image + Text', hint: 'Image beside heading and text', content: { heading: 'Tell your story', text: 'Describe it here', button: 'Read more', link: '#', image: '', alt: '' } },
-    features: { label: 'Features', hint: 'Grid: title | text | icon', content: { heading: 'Features', items: item } },
-    cards: { label: 'Cards', hint: 'Cards: title | text | image URL', content: { heading: 'Services', items: item } },
-    testimonials: { label: 'Testimonials', hint: 'Name, role | quote | photo URL', content: { heading: 'What customers say', items: 'Name, Role | Great service | ' } },
-    cta: { label: 'Call to Action', hint: 'Short prompt with a button', content: { heading: 'Ready to start?', text: 'Join us today', button: 'Contact us', link: '#' } },
+    hero: { group: 'Basic', label: 'Hero', hint: 'Heading, text, button and image', content: { heading: 'Your main headline', text: 'Supporting text', button: 'Get started', link: '#', image: '', alt: '' } },
+    imageText: { group: 'Basic', label: 'Image + Text', hint: 'Image beside heading and text', content: { heading: 'Tell your story', text: 'Describe it here', button: 'Read more', link: '#', image: '', alt: '' } },
+    features: { group: 'Content', label: 'Features', hint: 'Grid: title | text | icon', content: { heading: 'Features', items: item } },
+    cards: { group: 'Content', label: 'Cards', hint: 'Cards: title | text | image URL', content: { heading: 'Services', items: item } },
+    testimonials: { group: 'Content', label: 'Testimonials', hint: 'Name, role | quote | photo URL', content: { heading: 'What customers say', items: 'Name, Role | Great service | ' } },
+    cta: { group: 'Content', label: 'Call to Action', hint: 'Short prompt with a button', content: { heading: 'Ready to start?', text: 'Join us today', button: 'Contact us', link: '#' } },
     };
     export const SIZES = { XS: 12, Small: 14, Normal: 16, Large: 18, XL: 20, '2XL': 24 };
 export const DEVICES = ['desktop', 'tablet', 'mobile'];
 
-// Per-breakpoint dimensions override the global width/height. Both the builder
-// canvas and the public renderer resolve through here so resizing is published.
-// NOTE: this is `dims`, not `size` — `size` is the font-size token.
+
 export const boxStyle = (d, screen) => {
-    const { width, marginLeft } = getSize(d, screen);
+    const { width: own, marginLeft } = getSize(d, screen);
+    const width = own || (screen === 'tablet' ? getSize(d, 'desktop').width : '');
     const w = /^\d+(\.\d+)?$/.test(width) ? `${width}px` : width;
-    return { width: w || undefined, maxWidth: '100%', marginLeft: marginLeft ? `min(${marginLeft}px, max(0px, 100% - ${w || '100%'}))` : undefined };
+    return { width: w || '100%', maxWidth: '100%', marginLeft: marginLeft ? `min(${marginLeft}px, max(0px, 100% - ${w || '100%'}))` : undefined };
 };
+
+export const WRAPS = ['box', 'container', 'inner', 'stack', 'form', 'overlay'];
 
 export const getSize = (d = {}, screen) => {
     const per = d.dims?.[screen] || {};
@@ -80,12 +82,12 @@ const contentStyle = {
     const parts = words ? c.heading.split(words) : [c.heading];
     return (
         <h2 style={{ fontSize: size, fontWeight: c.bold ? 700 : 400, fontStyle: c.italic ? 'italic' : 'normal', whiteSpace: 'pre-line', lineHeight: 1.15, marginBottom: 16 }}>
-        {parts.map((p, i) => <span key={i}>{i > 0 && <mark style={{ background: 'linear-gradient(transparent 70%, #fcd58a 70%)', color: 'inherit' }}>{words}</mark>}{p}</span>)}
+        {parts.map((p, i) => <span key={i}>{i > 0 && <mark style={{ background: 'linear-gradient(transparent 70%, #fcd58a 70%)', color: 'inherit' }}>{words}</mark>}{rich(p)}</span>)}
         </h2>
     );
     }
 
-    function Layout({ section, device, mobile, websiteId, wrap }) {
+    function Layout({ section, device, screenName, mobile, websiteId, wrap }) {
     const { kind, content: c, children = [] } = section;
     const [status, setStatus] = useState('');
     const count = mobile ? 1 : Math.min(6, Math.max(1, Number(c.count) || 2));
@@ -97,12 +99,14 @@ const contentStyle = {
         ...((kind === 'container' || kind === 'inner') && { maxWidth: Number(c.width) || undefined, width: '100%', margin: '0 auto' }),
         ...(kind === 'overlay' && { minHeight: Number(c.height) || 320, justifyContent: 'center', padding: 24, color: '#fff', background: `linear-gradient(#0008, #0008), url("${c.image}") center/cover` }),
     };
+    const wraps = WRAPS.includes(kind);
+    if (wraps) Object.assign(style, { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', alignContent: kind === 'overlay' ? 'center' : 'flex-start', columnGap: 0 });
     const inner = children.map((child) => {
-        const node = <Section key={child.id} section={child} device={device} websiteId={websiteId} wrap={wrap} />;
+        const node = <Section key={child.id} section={child} device={device} websiteId={websiteId} wrap={wrap} framed={wraps} />;
         const item = wrap ? wrap(child, node) : node;
-        return kind === 'row' ? <div key={child.id} style={{ flex: mobile ? 'none' : '1 1 180px', minWidth: 0 }}>{item}</div> : <div key={child.id} style={{ minWidth: 0, minHeight: 0 }}>{item}</div>;
+        return kind === 'row' ? <div key={child.id} style={{ flex: mobile ? 'none' : '1 1 180px', minWidth: 0 }}>{item}</div> : <div key={child.id} style={{ minWidth: 0, minHeight: 0, ...(wraps && boxStyle(child.design, screenName)) }}>{item}</div>;
     });
-    if (!children.length && wrap) inner.push(<p key="empty" style={{ border: '1px dashed #999', padding: 16 }}>Empty {kind}: select it, then add elements</p>);
+    if (!children.length && wrap) inner.push(<p key="empty" style={{ border: '1px dashed #999', padding: 16, width: '100%' }}>Empty {kind}: select it, then add elements</p>);
     if (kind !== 'form') return <div style={style}>{inner}</div>;
 
     async function submit(e) {
@@ -115,10 +119,10 @@ const contentStyle = {
         if (res?.ok) form.reset();
         setStatus(res?.ok ? c.success : 'Could not send. Please try again.');
     }
-    return <form onSubmit={submit} style={style}>{inner}<p role="status">{status}</p></form>;
+    return <form onSubmit={submit} style={style}>{inner}<p role="status" style={{ width: '100%' }}>{status}</p></form>;
     }
 
-export default function Section({ section, device, websiteId, wrap }) {
+export default function Section({ section, device, websiteId, wrap, framed }) {
     const screen = useScreen(device);
     const { kind, content: c, design: d, adv, hidden } = section || {};
     if (!section || !kind) return null;
@@ -135,16 +139,19 @@ export default function Section({ section, device, websiteId, wrap }) {
     const button = cc.button && <a href={link(cc.link, websiteId)} className="cms-btn" style={{ marginTop: 16 }}>{cc.button}</a>;
     const split = kind === 'hero' || kind === 'imageText';
     const rows = (cc.items || '').split('\n').filter(Boolean).map((l) => l.split('|').map((x) => x.trim()));
-    const justify = dd.justifyContent === 'between' ? 'space-between' : dd.justifyContent === 'around' ? 'space-around' : dd.justifyContent === 'start' ? 'flex-start' : dd.justifyContent === 'end' ? 'flex-end' : dd.justifyContent || undefined;
-    const align = dd.alignItems === 'start' ? 'flex-start' : dd.alignItems === 'end' ? 'flex-end' : dd.alignItems || undefined;
+    const flexAlign = { left: 'flex-start', center: 'center', right: 'flex-end' }[dd.align];
+    const own = ['button', 'submit', 'picture', 'icon'].includes(kind) && { alignItems: flexAlign || 'flex-start' };
+    const btnCss = dd.buttonColor && <style>{`.s-${section.id} .cms-btn{background:${dd.buttonColor.replace(/[^#\w]/g, '')} !important;color:#fff !important}`}</style>;
+    const cls = `s-${section.id} ${aa.className || ''}`;
     const px = (v) => (/^\d+(\.\d+)?$/.test(v) ? `${v}px` : v || undefined);
     const shellStyle = {
         background, color: dd.color || undefined, fontFamily: dd.font || 'inherit', fontSize: base,
-        padding: `${(dd.pad?.[screen] ?? 24)}px 24px`, display: dd.display || 'block',
-        flexDirection: dd.flexDirection || undefined, justifyContent: justify, alignItems: align,
-        gap: dd.gap ? `${dd.gap}px` : undefined, textAlign: dd.textAlign || undefined,
+        padding: `${dd.pad?.[screen] ?? 24}px ${dd.padX ?? 24}px`, display: dd.display === 'none' ? 'none' : 'flex', flexDirection: 'column',
+        justifyContent: dd.vertical || undefined, textAlign: dd.align || undefined, borderRadius: Number(dd.radius) || undefined,
+        border: Number(dd.borderWidth) ? `${Number(dd.borderWidth)}px solid ${dd.borderColor || '#d1d5db'}` : undefined,
+        boxShadow: dd.shadow ? '0 8px 24px #0002' : undefined,
         // height is a floor, so content is never clipped or overlapped
-        ...(wrap ? { width: '100%' } : boxStyle(dd, screen)),
+        ...(wrap || framed ? { width: '100%' } : boxStyle(dd, screen)),
         minWidth: wrap ? 0 : px(sz.minWidth) || 0, minHeight: px(sz.height) || px(sz.minHeight) || 0,
         maxHeight: px(sz.maxHeight), overflow: sz.maxHeight ? 'auto' : undefined,
         ...(!wrap && sz.maxWidth && { maxWidth: `min(100%, ${px(sz.maxWidth)})` }),
@@ -158,13 +165,13 @@ export default function Section({ section, device, websiteId, wrap }) {
                 </div>
             ) : split ? (
                 <div style={{ display: 'flex', gap: 32, flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', flexDirection: mobile ? 'column' : kind === 'imageText' ? 'row-reverse' : 'row', width: '100%', minWidth: 0 }}>
-                    <div style={{ flex: mobile ? 'none' : '1 1 260px', minWidth: 0 }}><Heading c={c} size={base * (mobile ? 2 : 2.8)} /><p style={{ overflowWrap: 'break-word' }}>{c.text}</p>{button}</div>
+                    <div style={{ flex: mobile ? 'none' : '1 1 260px', minWidth: 0 }}><Heading c={c} size={base * (mobile ? 2 : 2.8)} /><p style={{ overflowWrap: 'break-word' }}>{rich(c.text)}</p>{button}</div>
                     {c.image && <img src={c.image} alt={c.alt} style={{ flex: mobile ? 'none' : '1 1 260px', minWidth: 0, width: '100%', height: 'auto', maxWidth: '100%', objectFit: 'contain', borderRadius: 12 }} />}
                 </div>
             ) : (
-                <div style={{ textAlign: 'center', width: '100%', minWidth: 0 }}>
+                <div style={{ textAlign: dd.align || 'center', width: '100%', minWidth: 0 }}>
                     <Heading c={c} size={base * 2} />
-                    {c.text && <p style={{ overflowWrap: 'break-word' }}>{c.text}</p>}
+                    {c.text && <p style={{ overflowWrap: 'break-word' }}>{rich(c.text)}</p>}
                     {button}
                     {c.items !== undefined && (
                         <div style={{ display: 'grid', gap: 20, marginTop: 24, width: '100%', gridTemplateColumns: 'repeat(auto-fit, minmax(min(220px, 100%), 1fr))' }}>
@@ -183,12 +190,12 @@ export default function Section({ section, device, websiteId, wrap }) {
     );
     if (ELEMENTS[kind]) {
         return (
-            <div {...data} id={adv.anchor || undefined} className={adv.className} style={shellStyle}>
+            <div {...data} id={adv.anchor || undefined} className={cls} style={shellStyle}>{btnCss}
                 {LAYOUTS.includes(kind)
-                    ? <Layout section={section} device={device} mobile={mobile} websiteId={websiteId} wrap={wrap} />
-                    : <div style={contentStyle}><Element kind={kind} c={c} id={section.id} websiteId={websiteId} /></div>}
+                    ? <Layout section={section} device={device} screenName={screen} mobile={mobile} websiteId={websiteId} wrap={wrap} />
+                    : <div style={{ ...contentStyle, ...own }}><Element kind={kind} c={c} id={section.id} websiteId={websiteId} /></div>}
             </div>
         );
     }
-    return <section {...data} id={adv.anchor || undefined} className={adv.className} style={shellStyle}>{content}</section>;
+    return <section {...data} id={adv.anchor || undefined} className={cls} style={shellStyle}>{btnCss}{content}</section>;
 }

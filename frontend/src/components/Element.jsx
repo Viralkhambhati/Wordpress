@@ -2,14 +2,29 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { link } from './Chrome';
+import { plain, rich } from './rich';
 
 const lines = (v) => (v || '').split('\n').filter((l) => l.trim()).map((l) => l.split('|').map((x) => x.trim()));
 const card = { border: '1px solid #e5e7eb', borderRadius: 12, padding: 20 };
 const grid = (min = 220) => ({ display: 'grid', gap: 16, gridTemplateColumns: `repeat(auto-fit, minmax(min(${min}px, 100%), 1fr))` });
 const full = { width: '100%', borderRadius: 8 };
-const embedUrl = (u) => u.replace(/(?:youtube\.com\/watch\?v=|youtu\.be\/)([\w-]+).*/, 'youtube.com/embed/$1');
+const embedUrl = (u) => {
+  const yt = u.match(/(?:youtube\.com\/watch\?v=|youtu\.be\/)([\w-]+)/);
+  if (yt) return `https://www.youtube.com/embed/${yt[1]}`;
+  const vm = u.match(/vimeo\.com\/(\d+)/);
+  if (vm) return `https://player.vimeo.com/video/${vm[1]}`;
+  const dm = u.match(/dailymotion\.com\/video\/([\w]+)/);
+  if (dm) return `https://www.dailymotion.com/embed/video/${dm[1]}`;
+  return u;
+};
 const Frame = ({ url, height }) => (/^https?:/i.test(url) ? <iframe src={embedUrl(url)} title="embed" allowFullScreen sandbox="allow-scripts allow-same-origin allow-popups allow-presentation" style={{ width: '100%', height: Number(height) || 360, border: 0 }} /> : <p style={card}>Add a full https:// URL</p>);
-const Video = ({ url }) => (!url ? <p style={card}>Add a video URL</p> : /youtu|vimeo/.test(url) ? <Frame url={url} /> : <video src={url} controls style={full} />);
+const Video = ({ url }) => {
+  const [failed, setFailed] = useState(false);
+  if (!url) return <p style={card}>Add a video URL</p>;
+  if (/youtu|vimeo|dailymotion/.test(url)) return <Frame url={url} />;
+  if (failed) return <p style={card}><a href={url} target="_blank" rel="noreferrer">{url}</a></p>;
+  return <video src={url} controls onError={() => setFailed(true)} style={full} />;
+};
 
 function Count({ to }) {
   const [n, setN] = useState(0);
@@ -73,12 +88,12 @@ function TabView({ items }) {
 
 function Modal({ c }) {
   const ref = useRef(null);
-  return <><button type="button" className="cms-btn" onClick={() => ref.current.showModal()}>{c.label}</button><dialog ref={ref} style={{ ...card, margin: 'auto', maxWidth: 480 }}><h3>{c.heading}</h3><p>{c.text}</p><button type="button" onClick={() => ref.current.close()}>Close</button></dialog></>;
+  return <><button type="button" className="cms-btn" onClick={() => ref.current.showModal()}>{c.label}</button><dialog ref={ref} style={{ ...card, margin: 'auto', maxWidth: 480 }}><h3>{rich(c.heading)}</h3><p>{rich(c.text)}</p><button type="button" onClick={() => ref.current.close()}>Close</button></dialog></>;
 }
 
 function Flip({ c }) {
   const [on, setOn] = useState(false);
-  return <div tabIndex={0} onMouseEnter={() => setOn(true)} onMouseLeave={() => setOn(false)} onFocus={() => setOn(true)} onBlur={() => setOn(false)} style={{ ...card, minHeight: 160, display: 'grid', placeItems: 'center', transition: 'transform .4s', transform: on ? 'rotateY(360deg)' : 'none' }}>{on ? <p>{c.text}</p> : <h3>{c.heading}</h3>}</div>;
+  return <div tabIndex={0} onMouseEnter={() => setOn(true)} onMouseLeave={() => setOn(false)} onFocus={() => setOn(true)} onBlur={() => setOn(false)} style={{ ...card, minHeight: 160, display: 'grid', placeItems: 'center', transition: 'transform .4s', transform: on ? 'rotateY(360deg)' : 'none' }}>{on ? <p>{rich(c.text)}</p> : <h3>{rich(c.heading)}</h3>}</div>;
 }
 
 function ApiList({ url, path, field }) {
@@ -103,13 +118,17 @@ export default function Element({ kind, c, id, websiteId }) {
     return <label style={{ display: 'block' }}>{c.label}{type === 'textarea' ? <textarea {...p} rows={4} /> : type === 'select' ? <select {...p}>{rows.map(([o]) => <option key={o}>{o}</option>)}</select> : <input {...p} type={type} />}</label>;
   }
   switch (kind) {
-    case 'heading': { const H = /^h[1-6]$/.test(c.level) ? c.level : 'h2'; return <H style={{ fontSize: `${(8 - H[1]) * 0.4}em`, fontWeight: 700 }}>{c.text}</H>; }
-    case 'paragraph': return <p style={{ whiteSpace: 'pre-line' }}>{c.text}</p>;
-    case 'picture': return c.image ? <img src={c.image} alt={c.alt} style={full} /> : null;
-    case 'button': return btn(c.label, c.link);
+    case 'heading': { const H = /^h[1-6]$/.test(c.level) ? c.level : 'h2'; return <H style={{ whiteSpace: 'pre-line', fontSize: `${(8 - H[1]) * 0.4}em`, fontWeight: 700 }}>{rich(c.text)}</H>; }
+    case 'paragraph': return <p style={{ whiteSpace: 'pre-line' }}>{rich(c.text)}</p>;
+    case 'picture': {
+      if (!c.image) return null;
+      const img = <img src={c.image} alt={c.alt} style={{ ...full, width: `${Number(c.widthPercent) || 100}%` }} />;
+      return c.link ? <a href={link(c.link, websiteId)} style={{ display: 'contents' }}>{img}</a> : img;
+    }
+    case 'button': return c.style === 'outline' ? <a className="cms-btn" href={link(c.link, websiteId)} style={{ background: 'transparent', color: 'inherit', border: '2px solid currentColor' }}>{c.label}</a> : btn(c.label, c.link);
     case 'submit': return <button type="submit" className="cms-btn">{c.label}</button>;
-    case 'divider': return <hr />;
-    case 'icon': return <span style={{ fontSize: '3em' }}>{c.icon}</span>;
+    case 'divider': return <hr style={{ width: '100%', border: 0, borderTop: `${Number(c.thickness) || 1}px solid ${c.color || '#d1d5db'}` }} />;
+    case 'icon': return <span style={{ fontSize: Number(c.iconSize) || 48 }}>{c.icon}</span>;
     case 'spacer': return <div style={{ height: Number(c.height) || 0 }} />;
     case 'video': return <Video url={c.url} />;
     case 'videos': return <div style={grid(280)}>{rows.map(([u], i) => <Video key={i} url={u} />)}</div>;
@@ -117,7 +136,7 @@ export default function Element({ kind, c, id, websiteId }) {
     case 'map': return <Frame url={`https://maps.google.com/maps?q=${encodeURIComponent(c.place)}&output=embed`} height={c.height} />;
     case 'audio': return <audio src={c.url} controls style={{ width: '100%' }} />;
     case 'pdf': return /^https?:.*\.pdf/i.test(c.url) ? <iframe src={c.url} title="PDF" style={{ width: '100%', height: Number(c.height) || 600, border: 0 }} /> : <p style={card}>Add a .pdf URL</p>;
-    case 'feature': return <div style={card}>{c.image ? <img src={c.image} alt={c.heading} style={full} /> : <span style={{ fontSize: '2em' }}>{c.icon}</span>}<h3><b>{c.heading}</b></h3><p>{c.text}</p>{btn(c.button, c.link)}</div>;
+    case 'feature': return <div style={card}>{c.image ? <img src={c.image} alt={plain(c.heading)} style={full} /> : <span style={{ fontSize: '2em' }}>{c.icon}</span>}<h3><b>{rich(c.heading)}</b></h3><p>{rich(c.text)}</p>{btn(c.button, c.link)}</div>;
     case 'team': return <div style={grid()}>{rows.map(([n, role, img], i) => <div key={i} style={{ ...card, textAlign: 'center' }}>{img && <img src={img} alt={n} style={full} />}<b>{n}</b><p>{role}</p></div>)}</div>;
     case 'stats': return <div style={{ ...grid(160), textAlign: 'center' }}>{rows.map(([n, label], i) => <div key={i}><Count to={n} /><p>{label}</p></div>)}</div>;
     case 'reviews': return <div style={grid()}>{rows.map(([q, n, img], i) => <figure key={i} style={card}>{img && <img src={img} alt={n} width={48} height={48} style={{ borderRadius: '50%' }} />}<blockquote>“{q}”</blockquote><figcaption><b>{n}</b></figcaption></figure>)}</div>;
@@ -130,12 +149,12 @@ export default function Element({ kind, c, id, websiteId }) {
     case 'accordion': return <div>{rows.map(([q, a], i) => <details key={i} style={{ ...card, marginBottom: 8 }}><summary>{q}</summary><p>{a}</p></details>)}</div>;
     case 'tabs': return <TabView items={c.items} />;
     case 'modal': return <Modal c={c} />;
-    case 'tooltip': return <abbr title={c.text} tabIndex={0}>{c.label}</abbr>;
+    case 'tooltip': return <abbr title={plain(c.text)} tabIndex={0}>{c.label}</abbr>;
     case 'countdown': return <Countdown date={c.date} />;
     case 'progress': return <div>{rows.map(([n, v], i) => <label key={i} style={{ display: 'block' }}>{n} ({v}%)<progress value={Number(v) || 0} max={100} style={{ width: '100%' }} /></label>)}</div>;
     case 'flip': return <Flip c={c} />;
     case 'timeline': return <ol style={{ borderLeft: '3px solid #ddd', paddingLeft: 24, listStyle: 'decimal' }}>{rows.map(([t, x], i) => <li key={i} style={{ marginBottom: 16 }}><b>{t}</b><p>{x}</p></li>)}</ol>;
-    case 'list': return <div><h2 style={{ fontSize: '2em' }}>{c.heading}</h2><div style={grid()}>{rows.map(([t, x], i) => <div key={i} style={card}><b>{t}</b><p>{x}</p></div>)}</div></div>;
+    case 'list': return <div><h2 style={{ fontSize: '2em' }}>{rich(c.heading)}</h2><div style={grid()}>{rows.map(([t, x], i) => <div key={i} style={card}><b>{t}</b><p>{x}</p></div>)}</div></div>;
     case 'posts': return <div style={grid(260)}>{rows.map(([t, x, img, url], i) => <article key={i} style={card}>{img && <img src={img} alt={t} style={full} />}<h3><b>{t}</b></h3><p>{x}</p>{url && <a href={link(url, websiteId)}>Read more</a>}</article>)}</div>;
     case 'contact': return <address>{c.address}<br />{c.phone && <a href={`tel:${c.phone}`}>{c.phone}</a>}<br />{c.email && <a href={`mailto:${c.email}`}>{c.email}</a>}</address>;
     case 'html': return <iframe title="Custom code" sandbox="allow-scripts" srcDoc={c.code} style={{ width: '100%', height: Number(c.height) || 200, border: 0 }} />;

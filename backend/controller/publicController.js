@@ -22,8 +22,10 @@ async function site(req, res) {
   const page = req.params.slug
     ? published.find((p) => p.slug === req.params.slug)
     : published.find((p) => p.isHomepage) || published[0];
-  if (!page) return res.status(404).json({ error: 'Page not found' });
-  res.json(await build(website, page));
+  if (page) return res.json(await build(website, page));
+  const custom = published.find((p) => p.slug === '404');
+  if (!custom) return res.status(404).json({ error: 'Page not found' });
+  res.status(404).json(await build(website, custom));
 }
 
 function resolveLayout(row, inline) {

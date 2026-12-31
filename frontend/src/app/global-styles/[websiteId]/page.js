@@ -19,7 +19,7 @@ function hex([h, s, l]) {
   };
   return `#${f(0)}${f(8)}${f(4)}`;
 }
-const PRESETS = { Violet: ['#7c3aed', '#111827', '#ffffff'], Ocean: ['#0369a1', '#0f172a', '#f0f9ff'], Forest: ['#15803d', '#14532d', '#f7fee7'], Midnight: ['#8b5cf6', '#f9fafb', '#111827'] };
+const PRESETS = { Monochrome: ['#000000', '#ffffff', '#000000'], Light: ['#ffffff', '#000000', '#ffffff'], Dark: ['#000000', '#ffffff', '#111111'], Gray: ['#333333', '#ffffff', '#eeeeee'] };
 
 function ColorField({ label, value, fallback, onChange }) {
   const [open, setOpen] = useState(false);
@@ -33,7 +33,7 @@ function ColorField({ label, value, fallback, onChange }) {
         <button type="button" className={btn} onClick={() => onChange(fallback)}>Reset</button>
       </div>
       {open && <div className="grid gap-1" style={{ gridTemplateColumns: 'repeat(11, 1fr)' }}>
-        {GRID.map((c) => { const v = hex(c); return <button key={c.join()} type="button" title={v} onClick={() => onChange(v)} className={`h-6 rounded border ${v === value ? 'ring-2 ring-violet-600' : ''}`} style={{ background: v }} />; })}
+        {GRID.map((c) => { const v = hex(c); return <button key={c.join()} type="button" title={v} onClick={() => onChange(v)} className={`h-6 rounded border ${v === value ? 'ring-2 ring-black' : ''}`} style={{ background: v }} />; })}
       </div>}
     </div>
   );
@@ -47,7 +47,6 @@ function Editor() {
   const { websiteId } = useParams();
   const [g, setG] = useState(DEFAULTS);
   const [status, setStatus] = useState('');
-  const [gradient, setGradient] = useState(['linear', '#ffffff', '#ede9fe']);
 
   useEffect(() => {
     api.websites.get(websiteId).then((w) => setG(withDefaults(w.globalStyles))).catch((e) => setStatus(e.message));
@@ -57,9 +56,9 @@ function Editor() {
   const inside = (group, key) => (v) => change({ [group]: { ...g[group], [key]: v } });
 
   async function save() {
-    const { primary, secondary, text, background, link, heading, body, button } = g;
+    const { primary, secondary, text, background, link, heading, body, button, gradient } = g;
     try {
-      await api.websites.updateGlobalStyles(websiteId, { primary, secondary, text, background, link, heading, body, button });
+      await api.websites.updateGlobalStyles(websiteId, { primary, secondary, text, background, link, heading, body, button, gradient });
       setStatus('Saved');
     } catch (e) { setStatus(e.message); }
   }
@@ -88,7 +87,7 @@ function Editor() {
   ));
   const card = (title, children, reset) => (
     <div className="rounded-xl border bg-white p-4">
-      <div className="mb-3 flex justify-between"><h3 className="font-semibold">{title}</h3>{reset && <button type="button" className="text-sm text-violet-700" onClick={() => change({ [reset]: DEFAULTS[reset] })}>Reset</button>}</div>
+      <div className="mb-3 flex justify-between"><h3 className="font-semibold">{title}</h3>{reset && <button type="button" className="text-sm text-black" onClick={() => change({ [reset]: DEFAULTS[reset] })}>Reset</button>}</div>
       <div className="grid gap-3 sm:grid-cols-2">{children}</div>
     </div>
   );
@@ -120,10 +119,18 @@ function Editor() {
             <div className="flex gap-2">{Object.entries(PRESETS).map(([name, [primary, text, background]]) => <button key={name} type="button" className={btn} onClick={() => change({ primary, text, background, link: primary, button: { ...g.button, background: primary } })}>{name}</button>)}</div>
             {['primary', 'secondary', 'text', 'background', 'link'].map((k) => <ColorField key={k} label={`${k[0].toUpperCase()}${k.slice(1)} color`} value={g[k]} fallback={DEFAULTS[k]} onChange={(v) => change({ [k]: v })} />)}
             <div className="flex flex-wrap items-center gap-2 text-sm">
-              Gradient
-              <select className={btn} value={gradient[0]} onChange={(e) => setGradient([e.target.value, gradient[1], gradient[2]])}><option>linear</option><option>radial</option></select>
-              {[1, 2].map((i) => <input key={i} type="color" value={gradient[i]} onChange={(e) => setGradient(gradient.map((x, j) => (j === i ? e.target.value : x)))} />)}
-              <button type="button" className={btn} onClick={() => change({ background: `${gradient[0]}-gradient(${gradient[1]}, ${gradient[2]})` })}>Apply to background</button>
+              <label className="flex items-center gap-2"><input type="checkbox" checked={!!g.gradient.enabled} onChange={(e) => change({ gradient: { ...g.gradient, enabled: e.target.checked } })} /> Gradient background</label>
+              <select className={btn} value={g.gradient.type} onChange={(e) => change({ gradient: { ...g.gradient, type: e.target.value } })}><option>linear</option><option>radial</option></select>
+              <input type="color" value={g.gradient.color1} onChange={(e) => change({ gradient: { ...g.gradient, color1: e.target.value } })} />
+              <input type="color" value={g.gradient.color2} onChange={(e) => change({ gradient: { ...g.gradient, color2: e.target.value } })} />
+              <button type="button" className={btn} onClick={() => change({ gradient: { ...g.gradient, enabled: true } })}>Apply</button>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 text-sm mt-4 pt-4 border-t border-gray-100">
+              <span>Button style</span>
+              {['filled', 'dark', 'outline', 'text'].map((t) => (
+                <button key={t} type="button" onClick={() => change({ button: { ...g.button, type: t } })}
+                  className={`rounded-lg px-3 py-1.5 text-xs border ${t === (g.button.type || 'filled') ? 'bg-black border-black text-white' : 'border-gray-200 bg-white text-gray-700 hover:bg-gray-50'}`}>{t}</button>
+              ))}
             </div>
           </div>)}
           {card('Headings', fields('heading'), 'heading')}

@@ -7,19 +7,28 @@ import PublicSite from './PublicSite';
 export default function LiveSite() {
   const { siteSlug, slug } = useParams();
   const [data, setData] = useState(null);
-  const [error, setError] = useState('');
+  const [error, setError] = useState(null);
 
   useEffect(() => {
     fetch(`http://localhost:5000/api/public/site/${siteSlug}${slug ? `/${slug}` : ''}`)
       .then(async (res) => {
         const body = await res.json();
-        if (!res.ok) throw new Error(body.error);
+        // a custom page with slug "404" arrives with status 404 and a page body
+        if (!res.ok && !body.page) return setError({ status: res.status, text: body.error });
         setData(body);
       })
-      .catch((e) => setError(e.message));
+      .catch(() => setError({ status: 0, text: 'Could not load the website' }));
   }, [siteSlug, slug]);
 
-  if (error) return <p className="p-10 text-center text-gray-600">404: {error}</p>;
+  if (error) return (
+    <main style={{ minHeight: '100vh', display: 'grid', placeContent: 'center', justifyItems: 'center', gap: 16, padding: 24, textAlign: 'center', background: '#fff', color: '#111827' }}>
+      <meta name="robots" content="noindex" />
+      <p style={{ fontSize: 'clamp(72px, 20vw, 160px)', fontWeight: 800, lineHeight: 1, color: '#6366f1' }}>{error.status === 404 ? '404' : 'Oops'}</p>
+      <h1 style={{ fontSize: 28, fontWeight: 700 }}>{error.status === 404 ? 'Page not found' : 'Something went wrong'}</h1>
+      <p style={{ color: '#6b7280' }}>{error.text}</p>
+      {slug && <a href={`/${siteSlug}`} style={{ background: '#4f46e5', color: '#fff', padding: '10px 24px', borderRadius: 8 }}>Go to home page</a>}
+    </main>
+  );
   if (!data) return <p className="p-10 text-gray-500">Loading...</p>;
   return <PublicSite data={{ ...data, base: `/${siteSlug}` }} />;
 }

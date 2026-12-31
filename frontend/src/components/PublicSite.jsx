@@ -32,7 +32,7 @@ function NavList({ items, navigation, websiteId }) {
     const kids = childrenOf(item.id);
     return (
       <li key={item.id} className="relative">
-        <a href={link(item.url, websiteId)} className="whitespace-nowrap px-3 py-2 text-sm text-gray-700 hover:text-indigo-700">{item.label || item.url}</a>
+        <a href={link(item.url, websiteId)} className="whitespace-nowrap px-3 py-2 text-sm text-black hover:text-black">{item.label || item.url}</a>
         {kids.length > 0 && (
           <ul className="absolute left-0 top-full hidden min-w-40 rounded-lg border border-gray-100 bg-white p-1 shadow-lg group-hover:block">
             {render(kids)}
@@ -119,37 +119,37 @@ export default function PublicSite({ data }) {
       {page.globalStyles?.canonical && <link rel="canonical" href={page.globalStyles.canonical} />}
       {page.globalStyles?.noindex && <meta name="robots" content="noindex" />}
       <style>{themeCss(g)}</style>
-      <div className="site" style={{ minHeight: '100vh' }}>
+      <div className="site" style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
         {chrome ? (
           !page.hideHeader && <SiteHeader chrome={chrome} name={settings.name} navigation={navigation} websiteId={settings.websiteId} />
         ) : header ? (
-          <header style={{ background: header.elements?.[0]?.styles?.background || '#fff', borderBottom: '1px solid #e5e7eb', padding: '16px 24px' }}>
-            <div style={{ maxWidth: '1200px', margin: '0 auto', display: 'flex', alignItems: 'center', gap: '16px', flexWrap: 'wrap' }}>
+          <header style={{ background: header.elements?.[0]?.styles?.background || '#fff', borderBottom: '1px solid #000', padding: '16px 24px' }}>
+            <div style={{ maxWidth: '1100px', margin: '0 auto', display: 'flex', alignItems: 'center', gap: '16px', flexWrap: 'wrap' }}>
               {headerEls.map((el) => renderElement(el, navigation, settings))}
             </div>
           </header>
         ) : (
-          <header style={{ background: '#fff', borderBottom: '1px solid #e5e7eb', padding: '16px 24px' }}>
-            <div style={{ maxWidth: '1200px', margin: '0 auto', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '16px', flexWrap: 'wrap' }}>
+          <header style={{ background: '#fff', borderBottom: '1px solid #000', padding: '16px 24px' }}>
+            <div style={{ maxWidth: '1100px', margin: '0 auto', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '16px', flexWrap: 'wrap' }}>
               {settings.logo ? <img src={settings.logo} alt={settings.name} style={{ maxHeight: '44px', width: 'auto' }} /> : <strong style={{ fontSize: '20px' }}>{settings.name}</strong>}
               <NavList items={navigation} navigation={navigation} websiteId={settings.websiteId} />
             </div>
           </header>
         )}
 
-        <main style={{ maxWidth: '1200px', margin: '0 auto', padding: '24px' }}>
-          {(page.layout?.elements || []).map((el) => renderElement(stamp(el, page.id), navigation, settings))}
+        <main style={{ flex: 1, width: '100%', boxSizing: 'border-box', maxWidth: '1100px', margin: '0 auto', padding: '24px', display: 'flex', flexWrap: 'wrap', alignItems: 'flex-start', alignContent: 'flex-start' }}>
+          {(page.layout?.elements || []).map((el) => el.type === 'section' ? renderElement(stamp(el, page.id), navigation, settings) : <div key={el.id} style={{ width: '100%' }}>{renderElement(el, navigation, settings)}</div>)}
         </main>
 
         {chrome ? (
           !page.hideFooter && <SiteFooter chrome={chrome} name={settings.name} websiteId={website.id} base={settings.websiteId} />
         ) : footer ? (
-          <footer style={{ background: footer.elements?.[0]?.styles?.background || '#f3f4f6', borderTop: '1px solid #e5e7eb', padding: '24px', color: '#555', marginTop: '40px' }}>
-            <div style={{ maxWidth: '1200px', margin: '0 auto' }}>{footerEls.map((el) => renderElement(el, navigation, settings))}</div>
+          <footer style={{ background: footer.elements?.[0]?.styles?.background || '#fff', borderTop: '1px solid #000', padding: '24px', color: '#000', marginTop: '40px' }}>
+            <div style={{ maxWidth: '1100px', margin: '0 auto' }}>{footerEls.map((el) => renderElement(el, navigation, settings))}</div>
           </footer>
         ) : (
-          <footer style={{ background: '#f3f4f6', borderTop: '1px solid #e5e7eb', padding: '24px', color: '#555', marginTop: '40px' }}>
-            <div style={{ maxWidth: '1200px', margin: '0 auto' }}>© {new Date().getFullYear()} {settings.name}</div>
+          <footer style={{ background: '#fff', borderTop: '1px solid #000', padding: '24px', color: '#000', marginTop: '40px' }}>
+            <div style={{ maxWidth: '1100px', margin: '0 auto' }}>© {new Date().getFullYear()} {settings.name}</div>
           </footer>
         )}
       </div>

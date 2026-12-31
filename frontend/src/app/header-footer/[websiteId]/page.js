@@ -57,31 +57,35 @@ function Editor() {
       <label key={k} className="block space-y-1 text-sm">
         <span className="flex justify-between">{label}{max && <span className="text-gray-400">{v.length}/{max}</span>}</span>
         {k === 'type' ? <select {...props}>{Object.keys(TYPES).map((t) => <option key={t}>{t}</option>)}</select>
-          : ['address', 'legal', 'text'].includes(k) && tab !== 'header' ? <textarea {...props} rows={3} /> : <input {...props} />}
-        {k === 'logo' && <input type="file" accept="image/*" className="text-xs" onChange={(e) => upload(e.target.files[0], change)} />}
+          : ['address', 'legal', 'text'].includes(k) && tab !== 'header' ? <textarea {...props} rows={3} /> : k === 'logo' ? (
+          <div className="flex items-center gap-2">
+            <input type="text" readOnly className={input} value={(String(v).split('/').pop() || 'No file selected')} placeholder="No file selected" />
+            <input type="file" accept="image/*" className="text-xs" onChange={(e) => upload(e.target.files[0], change)} />
+          </div>
+        ) : <input {...props} />}
       </label>
     );
   }
   const group = (key) => Object.entries(c[key]).map(([k, v]) => field(k, v, (next) => set(key, { ...c[key], [k]: next })));
-  const card = (title, body) => <div className="space-y-3 rounded-xl border bg-white p-4"><h3 className="font-semibold">{title}</h3>{body}</div>;
+  const card = (title, body) => <div className="space-y-3 rounded-xl border border-black bg-white p-4"><h3 className="font-semibold text-black">{title}</h3>{body}</div>;
 
   return (
     <DashboardShell websiteId={websiteId}>
       <div className="space-y-4 text-gray-900">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h1 className="text-2xl font-semibold">Header &amp; Footer</h1>
-          <div className="flex items-center gap-3 text-sm"><span>{status}</span><button type="button" onClick={save} disabled={!site} className="rounded-lg bg-gray-900 px-4 py-2 text-white">Save</button></div>
+          <div className="flex items-center gap-3 text-sm"><span>{status}</span><button type="button" onClick={save} disabled={!site} className="rounded-lg bg-black px-4 py-2 text-white">Save</button></div>
         </div>
         <div className="overflow-hidden rounded-xl border" onClickCapture={(e) => e.preventDefault()}>
           {tab === 'header' ? <SiteHeader chrome={c} name={site?.name} websiteId={websiteId} /> : <SiteFooter chrome={c} name={site?.name} websiteId={websiteId} />}
         </div>
         <div className="flex gap-2">
-          {['header', 'newsletter', 'footer'].map((t) => <button key={t} type="button" onClick={() => setTab(t)} className={`rounded-lg px-4 py-2 text-sm capitalize ${tab === t ? 'bg-violet-600 text-white' : 'border bg-white'}`}>{t}</button>)}
+          {['header', 'newsletter', 'footer'].map((t) => <button key={t} type="button" onClick={() => setTab(t)} className={`rounded-lg px-4 py-2 text-sm capitalize border border-black ${tab === t ? 'bg-black text-white' : 'text-black hover:bg-gray-100'}`}>{t}</button>)}
         </div>
         <div className="grid gap-4 lg:grid-cols-2">
           {tab === 'header' && <>
             {card('Logo', ['logo', 'alt'].map((k) => field(k, c[k], (v) => set(k, v))))}
-            {card('Navigation links', <a className="text-sm text-violet-700" href={`/navigation/${websiteId}`}>Manage menus on the Navigation page →</a>)}
+            {card('Navigation links', <a className="text-sm text-black" href={`/navigation/${websiteId}`}>Manage menus on the Navigation page →</a>)}
             {card('Primary button', group('primary'))}
             {card('Secondary button', group('secondary'))}
           </>}

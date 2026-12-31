@@ -31,10 +31,10 @@ function Icon({ name, size = 15 }) {
   );
 }
 
-const card = 'rounded-2xl border border-indigo-100 bg-white shadow-lg shadow-indigo-200/40';
-const field = 'w-full rounded-xl border border-gray-200 bg-slate-50 px-4 py-2.5 text-sm text-gray-900 outline-none focus:border-[#5048E5] focus:bg-white focus:ring-4 focus:ring-indigo-100';
-const primary = 'inline-flex items-center gap-2 rounded-lg bg-[#5048E5] px-4 py-2 text-sm font-medium text-white shadow-md shadow-indigo-300/50 hover:bg-[#4038C9] disabled:opacity-60';
-const small = 'inline-flex items-center gap-1.5 rounded-lg border border-indigo-100 bg-white px-3 py-1.5 text-xs font-medium text-[#5048E5] hover:bg-indigo-50';
+const card = 'rounded-xl border border-black bg-white shadow-lg p-5';
+const field = 'w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm text-gray-900';
+const primary = 'inline-flex items-center gap-2 rounded-lg bg-black px-4 py-2 text-sm font-medium text-white shadow-md hover:bg-gray-700 disabled:opacity-60';
+const small = 'inline-flex items-center gap-2 rounded-lg border border-black bg-white px-3 py-1.5 text-xs font-medium text-black hover:bg-gray-100';
 
 export default function PagesPage() {
   return (
@@ -191,7 +191,7 @@ function Pages() {
                 <button type="submit" disabled={saving} className={primary}>{saving ? 'Saving...' : form.id ? 'Save changes' : 'Create page'}</button>
                 <button type="button" onClick={() => setForm(null)} className={small}>Cancel</button>
                 {form.id && (
-                  <Link href={`/builder/${websiteId}?page=${form.id}`} className="inline-flex items-center gap-2 rounded-lg bg-gray-900 px-4 py-2 text-sm font-medium text-white hover:bg-gray-800">
+                  <Link href={`/builder/${websiteId}?page=${form.id}`} className="inline-flex items-center gap-2 rounded-lg bg-black px-4 py-2 text-sm font-medium text-white hover:bg-gray-700">
                     <Icon name="builder" />Open in Visual Builder
                   </Link>
                 )}
@@ -210,12 +210,12 @@ function Pages() {
             {pages.map((p) => (
               <div key={p.id} className={`${card} flex flex-wrap items-center justify-between gap-3 p-4`}>
                 <div className="flex min-w-0 items-center gap-4">
-                  <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-indigo-100 text-[#5048E5]"><Icon name={p.isHomepage ? 'home' : 'page'} size={20} /></span>
+                  <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-gray-100 text-black"><Icon name={p.isHomepage ? 'home' : 'page'} size={20} /></span>
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
                       <h3 className="font-semibold text-gray-900">{p.title}</h3>
-                      <span className={`rounded-full border px-2 py-0.5 text-xs font-medium ${p.status === 'published' ? 'border-emerald-200 bg-emerald-50 text-emerald-700' : 'border-amber-200 bg-amber-50 text-amber-700'}`}>{p.status}</span>
-                      {p.isHomepage && <span className="rounded-full border border-indigo-200 bg-indigo-50 px-2 py-0.5 text-xs font-medium text-indigo-700">Homepage</span>}
+                      <span className={`rounded-full border px-2 py-0.5 text-xs font-medium ${p.status === 'published' ? 'border-black bg-black text-white' : 'border-gray-200 bg-gray-100 text-gray-700'}`}>{p.status}</span>
+                      {p.isHomepage && <span className="rounded-full border border-black px-2 py-0.5 text-xs font-medium text-black">Homepage</span>}
                     </div>
                     <p className="mt-1 truncate text-sm text-gray-500">/{(p.slug || 'home')} · SEO: {(p.seoTitle || '').slice(0, 60) || '—'}</p>
                   </div>
