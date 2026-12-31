@@ -1,4 +1,4 @@
-const BASE_URL = 'http://localhost:5000/api';
+const BASE_URL = (process.env.NEXT_PUBLIC_BACKEND_URL || '').replace(/\/+$/, '') + '/api';
 
 async function request(path, options = {}) {
   const headers = { ...(options.body instanceof FormData ? {} : { 'Content-Type': 'application/json' }), ...options.headers };

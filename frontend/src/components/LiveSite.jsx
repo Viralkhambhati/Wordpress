@@ -11,7 +11,8 @@ export default function LiveSite() {
   const [error, setError] = useState(null);
 
   useEffect(() => {
-    fetch(`http://localhost:5000/api/public/site/${siteSlug}${slug ? `/${slug}` : ''}`)
+    const base = (process.env.NEXT_PUBLIC_BACKEND_URL || '').replace(/\/+$/, '');
+    fetch(`${base}/api/public/site/${siteSlug}${slug ? `/${slug}` : ''}`)
       .then(async (res) => {
         const body = await res.json();
         // a custom page with slug "404" arrives with status 404 and a page body

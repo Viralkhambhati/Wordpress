@@ -120,7 +120,8 @@ const contentStyle = {
         const form = e.currentTarget;
         const data = Object.fromEntries([...new FormData(form)].filter(([k]) => k !== 'password'));
         setStatus('Sending...');
-        const res = await fetch('http://localhost:5000/api/forms', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pageId: section.pageId, form: c.name, data }) }).catch(() => null);
+        const base = (process.env.NEXT_PUBLIC_BACKEND_URL || '').replace(/\/+$/, '');
+        const res = await fetch(`${base}/api/forms`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pageId: section.pageId, form: c.name, data }) }).catch(() => null);
         if (res?.ok) form.reset();
         setStatus(res?.ok ? c.success : 'Could not send. Please try again.');
     }

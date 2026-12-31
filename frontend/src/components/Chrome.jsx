@@ -70,7 +70,8 @@ export function SiteFooter({ chrome, name, websiteId, base = websiteId }) {
   async function subscribe(e) {
     e.preventDefault();
     try {
-      const res = await fetch(`http://localhost:5000/api/public/subscribe/${websiteId}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email }) });
+      const base = (process.env.NEXT_PUBLIC_BACKEND_URL || '').replace(/\/+$/, '');
+      const res = await fetch(`${base}/api/public/subscribe/${websiteId}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email }) });
       if (!res.ok) throw new Error();
       setMessage('Thank you for subscribing.');
       setEmail('');
