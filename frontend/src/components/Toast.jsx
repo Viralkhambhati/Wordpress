@@ -20,4 +20,3 @@ export function ToastProvider({ children }) {
   );
 }
 export const useToast = () => useContext(Ctx);
-EOF
