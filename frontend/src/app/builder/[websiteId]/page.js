@@ -5,9 +5,9 @@ import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { useAuth } from '@/context/AuthContext';
 import { api } from '@/lib/api';
-import PublishSite from '@/components/PublishSite';
+import { SiteFrame, renderElement } from '@/components/PublicSite';
+import { useDialog } from '@/components/Dialog';
 import { themeCss } from '@/components/theme';
-import { EMPTY, SiteHeader, SiteFooter } from '@/components/Chrome';
 import Section, { KINDS, SIZES, createSection, getSize, setSize, boxStyle, WRAPS } from '@/components/Sections';
 import { ListField, OPTIONS } from '@/components/ContentFields';
 import { Type, FormInput, Image as ImageIcon, Layout, Sparkles, Code, Briefcase, MousePointerClick, Layers } from 'lucide-react';
@@ -15,7 +15,8 @@ import RichField from '@/components/RichField';
 
 const input = 'w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm text-gray-900';
 const btn = 'rounded-lg border border-gray-200 px-3 py-1.5 text-sm hover:bg-gray-50 disabled:opacity-40';
-const WIDTHS = { desktop: 1100, tablet: 768, mobile: 390 };
+// desktop uses the real window width; tablet must stay between 769 and 1024
+const WIDTHS = { desktop: 1280, tablet: 820, mobile: 390 };
 const flatten = (list) => (list || []).flatMap((s) => [s, ...flatten(s.children || [])]);
 // fn returns the replacement array for the matching node
 const edit = (list, id, fn) => (list || []).flatMap((s, i) => (s.id === id ? fn(s, i, list) : [s.children ? { ...s, children: edit(s.children, id, fn) } : s]));
@@ -50,6 +51,10 @@ function Builder() {
   const { websiteId } = useParams();
   const router = useRouter();
   const { user, loading } = useAuth();
+  const dialog = useDialog();
+  const [viewport, setViewport] = useState({ w: WIDTHS.desktop, h: 800 });
+  const [area, setArea] = useState(null);
+  const [areaWidth, setAreaWidth] = useState(0);
   const [page, setPage] = useState(null);
   const [hist, setHist] = useState({ list: [{ sections: [], meta: {} }], i: 0 });
   const [saved, setSaved] = useState(null);
@@ -75,12 +80,29 @@ function Builder() {
   const draftRef = useRef(draft);
   const canvasRef = useRef(null);
 
+  useEffect(() => {
+    const apply = () => setViewport({ w: Math.max(1025, document.documentElement.clientWidth), h: window.innerHeight });
+    apply();
+    window.addEventListener('resize', apply);
+    return () => window.removeEventListener('resize', apply);
+  }, []);
+
+  useEffect(() => {
+    if (!area) return;
+    const observer = new ResizeObserver(([entry]) => setAreaWidth(entry.contentRect.width));
+    observer.observe(area);
+    return () => observer.disconnect();
+  }, [area]);
+
+  // the canvas keeps the real screen width and is only zoomed to fit
+  const canvasWidth = device === 'desktop' ? viewport.w : WIDTHS[device];
+  const scale = areaWidth ? Math.min(1, areaWidth / canvasWidth) : 1;
+
   useEffect(() => { deltaRef.current = delta; draftRef.current = draft; }, [delta, draft]);
 
   useEffect(() => {
     if (!user) return;
     const qs = new URLSearchParams(window.location.search);
-    api.websites.get(websiteId).then(setSite).catch(() => {});
     api.pages.list(websiteId).then(async (pages) => {
       const p = pages.find((x) => x.id === qs.get('page')) || pages.find((x) => x.isHomepage) || pages[0]
         || await api.pages.create({ websiteId, title: 'Home' });
@@ -88,11 +110,12 @@ function Builder() {
     const image = qs.get('insertImage');
     if (image) { const s = createSection('imageText'); s.content.image = image; sections.push(s); }
     const first = { sections, meta: { title: p.title, slug: p.slug, seoTitle: p.seoTitle || '', seoDescription: p.seoDescription || '', canonical: p.globalStyles?.canonical || '', noindex: !!p.globalStyles?.noindex } };
+    setSite(await api.public.preview(websiteId, p.slug));
     setPage(p);
     setHist({ list: [first], i: 0 });
     setSaved(image ? null : first);
     api.media.list(websiteId).then(setMedia).catch(() => {});
-    }).catch((e) => window.alert(e.message));
+    }).catch((e) => dialog.alert(e.message));
   }, [user, websiteId]);
 
   const doc = hist.list[hist.i];
@@ -134,6 +157,7 @@ function Builder() {
     const container = findContainer(sections, s.id);
     dragRef.current = {
       mode: 'move',
+      scale,
       startX: e.clientX,
       startY: e.clientY,
       id: s.id,
@@ -158,19 +182,20 @@ function Builder() {
     const sz = getSize(s.design, device);
     dragRef.current = {
       mode: 'resize',
-      parentW,
+      scale,
+      parentW: parentW / scale,
       id: s.id,
       direction,
       startX: e.clientX,
       startY: e.clientY,
-      startWd: rect.width,
-      startHd: rect.height,
+      startWd: rect.width / scale,
+      startHd: rect.height / scale,
       startML: Number(sz.marginLeft) || 0,
       minW: parseFloat(sz.minWidth) || 40,
       maxW: parseFloat(sz.maxWidth) || parentW,
       minH: parseFloat(sz.minHeight) || 40,
       maxH: parseFloat(sz.maxHeight) || Infinity,
-      aspect: !!s.design.aspect,
+      aspect: !!s.design?.aspect,
     };
     setDrag(dragRef.current);
     setDelta({ dx: 0, dy: 0, dropIndex: null, dropY: null });
@@ -182,25 +207,27 @@ function Builder() {
     const onMove = (e) => {
       const d = dragRef.current;
       if (!d) return;
-      const dx = e.clientX - d.startX;
-      const dy = e.clientY - d.startY;
+      const dx = (e.clientX - d.startX) / d.scale;
+      const dy = (e.clientY - d.startY) / d.scale;
       if (d.mode === 'move') {
         const scope = d.parentId ? (document.querySelector(`[data-section-id="${d.parentId}"]`)?.closest('[data-section-id]') ?? document) : document;
-        const els = d.list.map((s) => scope.querySelector?.(`[data-section-id="${s.id}"]`)).filter(Boolean);
+        // same order as d.list; hidden sections have no element
+        const els = d.list.map((s) => scope.querySelector?.(`[data-section-id="${s.id}"]`));
         let idx = d.list.length;
         let dropY = null;
         for (let i = 0; i < els.length; i += 1) {
-          if (d.list[i].id === d.id) continue;
+          if (!els[i] || d.list[i].id === d.id) continue;
           const r = els[i].getBoundingClientRect();
           if (e.clientY < r.top || (e.clientY < r.bottom && e.clientX < r.left + r.width / 2)) { idx = i; dropY = r.top; break; }
         }
-        if (dropY == null && els.length) dropY = els[els.length - 1].getBoundingClientRect().bottom;
+        const shown = els.filter(Boolean);
+        if (dropY == null && shown.length) dropY = shown[shown.length - 1].getBoundingClientRect().bottom;
         const canvas = canvasRef.current?.getBoundingClientRect();
         setDelta({
           dx, dy, dropIndex: idx,
-          dropY: canvas && dropY != null ? Math.round(dropY - canvas.top) : null,
-          guideX: canvas ? Math.round(e.clientX - canvas.left) : null,
-          guideY: canvas ? Math.round(e.clientY - canvas.top) : null,
+          dropY: canvas && dropY != null ? Math.round((dropY - canvas.top) / d.scale) : null,
+          guideX: canvas ? Math.round((e.clientX - canvas.left) / d.scale) : null,
+          guideY: canvas ? Math.round((e.clientY - canvas.top) / d.scale) : null,
         });
       } else {
         let w = d.startWd;
@@ -282,6 +309,9 @@ function Builder() {
   };
   const duplicate = (s) => setSections(edit(sections, s.id, (x) => [x, reId(x)]));
 
+  const removeSection = async (id) => {
+    if (await dialog.confirm({ title: 'Delete section?', message: 'You can bring it back with Undo.', ok: 'Delete', danger: true })) setSections(edit(sections, id, () => []));
+  };
   const HANDLE = 'absolute z-30 flex items-center justify-center bg-blue-600 text-white shadow-md hover:bg-blue-700 select-none touch-none';
   const resizeHandles = (s) => {
     if (selected !== s.id || s.locked) return null;
@@ -299,13 +329,13 @@ function Builder() {
     if (selected !== s.id) return null;
     const applySize = (patch) => update(s.id, { design: setSize(s.design, device, patch) });
     return (
-      <div className="absolute bottom-full left-0 z-40 mb-2 flex w-max max-w-xl flex-wrap items-center gap-1 rounded-lg border border-blue-200 bg-white px-2 py-1.5 shadow-xl">
+      <div className="absolute bottom-full left-0 z-40 mb-2 flex w-max max-w-xl flex-wrap items-center gap-1 rounded-lg border border-blue-200 bg-white px-2 py-1.5 text-sm text-gray-900 shadow-xl" style={{ zoom: 1 / scale }}>
         <button type="button" title="Move" className="rounded px-2 py-1 text-xs hover:bg-blue-50" onPointerDown={(e) => startMove(e, s)}>↔ Move</button>
-        <label className="flex items-center gap-1 text-xs"><input type="checkbox" checked={!!s.design.aspect} onChange={(e) => update(s.id, { design: { ...s.design, aspect: e.target.checked } })} />Ratio</label>
+        <label className="flex items-center gap-1 text-xs"><input type="checkbox" checked={!!s.design?.aspect} onChange={(e) => update(s.id, { design: { ...s.design, aspect: e.target.checked } })} />Ratio</label>
         <button type="button" title="Reset size" className="rounded px-2 py-1 text-xs hover:bg-blue-50" onClick={() => applySize({ width: '', height: '', marginLeft: 0 })}>Reset size</button>
         <button type="button" title={s.locked ? 'Unlock' : 'Lock'} onClick={() => update(s.id, { locked: !s.locked })} className={`rounded px-2 py-1 text-xs ${s.locked ? 'bg-amber-100 text-amber-800' : 'hover:bg-blue-50'}`}>{s.locked ? '🔓 Unlock' : '🔒 Lock'}</button>
         <button type="button" title="Duplicate" onClick={() => duplicate(s)} className="rounded px-2 py-1 text-xs hover:bg-blue-50">⧉ Duplicate</button>
-        <button type="button" title="Delete" onClick={() => window.confirm('Delete this section?') && setSections(edit(sections, s.id, () => []))} className="rounded px-2 py-1 text-xs hover:bg-red-50 text-red-600">🗑 Delete</button>
+        <button type="button" title="Delete" onClick={() => removeSection(s.id)} className="rounded px-2 py-1 text-xs hover:bg-red-50 text-red-600">🗑 Delete</button>
       </div>
     );
   };
@@ -324,8 +354,21 @@ function Builder() {
       const p = await api.pages.update(page.id, { ...fields, status, layout: { elements: sections }, globalStyles: { ...page.globalStyles, canonical, noindex } });
       setPage(p);
       setSaved(doc);
-    } catch (e) { window.alert(e.message); }
+      setBusy(false);
+      return p;
+    } catch (e) { dialog.alert(e.message); }
     setBusy(false);
+  }
+
+  async function preview() {
+    const url = (slug) => `/preview/${websiteId}/${slug}`;
+    if (!dirty) return window.open(url(page.slug), '_blank');
+    const message = page.status === 'published' ? 'This page is published, so saving also updates the live website.' : 'Preview shows the saved version of the page.';
+    if (!(await dialog.confirm({ title: 'Save before preview?', message, ok: 'Save and preview' }))) return;
+    const tab = window.open('', '_blank');
+    const p = await save();
+    if (!p) tab?.close();
+    else if (tab) tab.location.href = url(p.slug);
   }
 
   async function upload(file, done) {
@@ -333,17 +376,20 @@ function Builder() {
     const form = new FormData();
     form.append('websiteId', websiteId);
     form.append('image', file);
-    try { done((await api.media.upload(form)).url); } catch (e) { window.alert(e.message); }
+    try { done((await api.media.upload(form)).url); } catch (e) { dialog.alert(e.message); }
   }
 
-  if (!user || !page) return <p className="p-8">Loading...</p>;
+  if (!user || !page || !site) return <p className="p-8">Loading...</p>;
 
-  const chrome = { ...EMPTY, ...site?.globalStyles?.chrome, menus: site?.globalStyles?.menus };
-  const framed = site?.globalStyles?.chrome || site?.globalStyles?.menus;
-  const frame = { onClickCapture: (e) => { e.preventDefault(); e.stopPropagation(); router.push(`/header-footer/${websiteId}`); }, title: 'Click to edit header and footer' };
+  const settings = { ...site.settings, websiteId };
+  const leave = async (href) => {
+    if (!dirty || await dialog.confirm({ title: 'Leave without saving?', message: 'Your unsaved changes will be lost.', ok: 'Leave', danger: true })) router.push(href);
+  };
+  const headerFrame = (node) => <div title="Click to edit header and footer" onClickCapture={(e) => { e.preventDefault(); e.stopPropagation(); leave(`/header-footer/${websiteId}`); }}>{node}</div>;
+  const footerFrame = (node) => <div className="pointer-events-none">{node}</div>;
   const actions = (s) => (
     <span className="flex gap-1 text-gray-700">
-      {[['↑', 'Move up', () => setSections(shift(sections, s.id, -1))], ['↓', 'Move down', () => setSections(shift(sections, s.id, 1))], ['⧉', 'Duplicate', () => duplicate(s)], [s.hidden ? '🙈' : '👁', 'Show or hide', () => update(s.id, { hidden: !s.hidden })], ['🗑', 'Delete', () => window.confirm('Delete section?') && setSections(edit(sections, s.id, () => []))]].map(([icon, title, run]) => (
+      {[['↑', 'Move up', () => setSections(shift(sections, s.id, -1))], ['↓', 'Move down', () => setSections(shift(sections, s.id, 1))], ['⧉', 'Duplicate', () => duplicate(s)], [s.hidden ? '🙈' : '👁', 'Show or hide', () => update(s.id, { hidden: !s.hidden })], ['🗑', 'Delete', () => removeSection(s.id)]].map(([icon, title, run]) => (
         <button key={title} type="button" title={title} onClick={(e) => { e.stopPropagation(); run(); }} className="rounded bg-white px-1.5 shadow-sm">{icon}</button>
       ))}
     </span>
@@ -361,7 +407,9 @@ function Builder() {
     const parentId = findContainer(sections, s.id)?.parent?.id ?? 'root';
     const live = flatten(d_list).find((x) => x.id === s.id) || s;
     const inWrap = WRAPS.includes(findContainer(sections, s.id)?.parent?.kind);
-    const style = { ...(inWrap ? { width: '100%' } : boxStyle(live.design, device)), ...(dragging && { transform: `translate(${delta.dx}px, ${delta.dy}px)`, zIndex: 50 }) };
+    const size = getSize(live.design, device);
+    const px = (v) => (/^\d+(\.\d+)?$/.test(v) ? `${v}px` : v);
+    const style = { ...(inWrap ? { width: '100%' } : boxStyle(live.design, device)), ...(size.minWidth && { minWidth: px(size.minWidth) }), ...(size.maxWidth && { maxWidth: `min(100%, ${px(size.maxWidth)})` }), ...(dragging && { transform: `translate(${delta.dx}px, ${delta.dy}px)`, zIndex: 50 }) };
     return (
       <div key={s.id} data-section-id={s.id} data-parent-id={parentId} className={`relative ${selectedHere ? 'ring-2 ring-blue-500' : ''}`} style={style}
         onPointerEnter={() => setHoverId(s.id)} onPointerLeave={() => setHoverId((h) => (h === s.id ? null : h))}
@@ -412,18 +460,17 @@ function Builder() {
     <div className="flex h-screen flex-col bg-white text-gray-900">
       <header className="flex items-center justify-between gap-3 border-b px-5 py-3">
         <div className="flex items-center gap-5">
-          <Link href={`/pages/${websiteId}`} onClick={(e) => { if (dirty && !window.confirm('Leave without saving?')) e.preventDefault(); }}>← Pages</Link>
+          <Link href={`/pages/${websiteId}`} onClick={(e) => { e.preventDefault(); leave(`/pages/${websiteId}`); }}>← Pages</Link>
           <div>
             <p className="font-semibold">{meta.title} <span className={`ml-2 rounded-full border px-2 text-xs ${page.status === 'published' ? 'border-green-200 bg-green-50 text-green-700' : 'text-gray-500'}`}>{page.status}</span></p>
             <p className="text-sm text-gray-500">/{meta.slug}</p>
           </div>
         </div>
         <div className="flex items-center gap-2">
-          {/* <PublishSite websiteId={websiteId} /> */}
           <Tabs items={Object.keys(WIDTHS)} value={device} onChange={setDevice} />
           <button type="button" className={btn} disabled={!hist.i} onClick={() => setHist((h) => ({ ...h, i: h.i - 1 }))}>↶</button>
           <button type="button" className={btn} disabled={hist.i === hist.list.length - 1} onClick={() => setHist((h) => ({ ...h, i: h.i + 1 }))}>↷</button>
-          <a className={btn} href={`/preview/${websiteId}/${page.slug}`} target="_blank" rel="noreferrer" title="Shows the last saved version">Preview</a>
+          <button type="button" className={btn} disabled={busy} onClick={preview}>Preview</button>
           <button type="button" className={btn} disabled={busy || !dirty} onClick={() => save()}>{busy ? 'Saving...' : 'Save'}</button>
           <button type="button" className={page.status === 'published' ? 'rounded-lg bg-red-600 px-4 py-1.5 text-sm text-white hover:bg-red-700' : 'rounded-lg bg-indigo-600 px-4 py-1.5 text-sm text-white hover:bg-indigo-700'} disabled={busy} onClick={() => save(page.status === 'published' ? 'draft' : 'published')}>{page.status === 'published' ? 'Unpublish' : 'Publish'}</button>
         </div>
@@ -456,26 +503,30 @@ function Builder() {
 
         <main className="min-w-0 flex-1 overflow-auto bg-gray-50 p-4">
           <div className="mx-auto mb-4 w-56"><Tabs items={['website', 'structure']} value={view} onChange={setView} /></div>
-          <style>{themeCss(site?.globalStyles)}</style>
-          <div className="site mx-auto relative min-h-[500px] border" style={{ maxWidth: WIDTHS[device] }}>
-            {framed && <div {...frame} onClickCapture={(e) => { if (!dirty || window.confirm('Leave without saving?')) frame.onClickCapture(e); else e.preventDefault(); }}><SiteHeader chrome={chrome} name={site.name} websiteId={websiteId} /></div>}
-            {!d_list.length && <p className="p-10 text-center text-gray-400">Add a section from the left panel</p>}
-            {drag?.mode === 'move' && delta.guideX != null && delta.guideY != null && (
-              <div className="pointer-events-none absolute z-20" style={{ left: delta.guideX, top: delta.guideY }}>
-                <div className="h-px w-12 bg-blue-500" />
-                <div className="w-px h-12 bg-blue-500" />
-              </div>
-            )}
-            {dropIndicator()}
-            <div className="flex flex-wrap items-start">
-            {d_list.map((s) => {
-              const node = view === 'website' && s.type === 'section' && !s.hidden && !s.adv.hide[device]
-                ? <Section section={s} device={device} websiteId={websiteId} wrap={wrap} />
-                : <div className="m-2 rounded-lg border border-dashed p-6 text-sm text-gray-500">{KINDS[s.kind]?.label || `Old element: ${s.type}`}{s.hidden || s.adv?.hide[device] ? ' (hidden)' : ''}</div>;
-              return sectionCard(s, node);
-            })}
+          <div ref={setArea}>
+            <style>{themeCss(settings.globalStyles, device)}</style>
+            <div ref={canvasRef} className="relative mx-auto outline outline-1 outline-gray-200" style={{ width: canvasWidth, zoom: scale }}>
+              {drag?.mode === 'move' && delta.guideX != null && delta.guideY != null && (
+                <div className="pointer-events-none absolute z-40" style={{ left: delta.guideX, top: delta.guideY }}>
+                  <div className="h-px w-12 bg-blue-500" />
+                  <div className="h-12 w-px bg-blue-500" />
+                </div>
+              )}
+              {dropIndicator()}
+              <SiteFrame data={{ ...site, settings, base: undefined }} device={device} minHeight={viewport.h} wrapHeader={headerFrame} wrapFooter={footerFrame}>
+                {!d_list.length && <p className="w-full p-10 text-center text-gray-400">Add a section from the left panel</p>}
+                {d_list.map((s) => {
+                  const hidden = s.hidden || s.adv?.hide?.[device];
+                  if (view === 'website') {
+                    if (hidden) return null;
+                    return sectionCard(s, s.type === 'section'
+                      ? <Section section={s} device={device} websiteId={websiteId} wrap={wrap} />
+                      : renderElement(s, site.navigation, settings));
+                  }
+                  return sectionCard(s, <div className="m-2 rounded-lg border border-dashed p-6 text-sm text-gray-500">{KINDS[s.kind]?.label || `Old element: ${s.type}`}{hidden ? ' (hidden)' : ''}</div>);
+                })}
+              </SiteFrame>
             </div>
-            {framed && <div className="pointer-events-none"><SiteFooter chrome={chrome} name={site.name} websiteId={websiteId} /></div>}
           </div>
         </main>
 

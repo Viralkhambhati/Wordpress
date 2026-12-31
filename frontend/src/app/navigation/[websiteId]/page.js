@@ -4,6 +4,8 @@ import { Suspense, useEffect, useState } from 'react';
 import { useParams } from 'next/navigation';
 import DashboardShell from '@/components/DashboardShell';
 import { api } from '@/lib/api';
+import { useDialog } from '@/components/Dialog';
+import { pageOf, toPage } from '@/lib/links';
 
 const MENUS = { main: 'Main Navigation', mobile: 'Mobile Menu', footer: 'Footer Menu' };
 const input = 'min-w-0 flex-1 rounded-lg border border-gray-200 px-3 py-2 text-sm';
@@ -18,6 +20,7 @@ export default function NavigationPage() {
 
 function Editor() {
   const { websiteId } = useParams();
+  const dialog = useDialog();
   const [menus, setMenus] = useState(null);
   const [key, setKey] = useState('main');
   const [pages, setPages] = useState([]);
@@ -27,13 +30,21 @@ function Editor() {
     Promise.all([api.websites.get(websiteId), api.navigation.list(websiteId), api.pages.list(websiteId)]).then(([site, old, list]) => {
       setPages(list);
       const previous = site.globalStyles?.chrome?.links?.length ? site.globalStyles.chrome.links : (old.find((m) => m.isDefault) || old[0])?.items || [];
-      setMenus(site.globalStyles?.menus || { main: previous.map((l) => ({ id: crypto.randomUUID(), label: l.label, url: l.url, depth: 0 })), mobile: [], footer: [] });
+      const stored = site.globalStyles?.menus || { main: previous.map((l) => ({ id: crypto.randomUUID(), label: l.label, url: l.url, depth: 0 })), mobile: [], footer: [] };
+      // old typed links are matched to a page; unmatched ones must be selected again
+      setMenus(Object.fromEntries(Object.entries(stored).map(([k, v]) => [k, v.map((it) => ({ ...it, ...toPage(pageOf(list, it)) }))])));
     }).catch((e) => setStatus(e.message));
   }, [websiteId]);
 
   const items = menus?.[key] || [];
   const change = (next) => { setMenus({ ...menus, [key]: fix(next) }); setStatus('● Unsaved changes'); };
   const patch = (i, p) => change(items.map((it, j) => (j === i ? { ...it, ...p } : it)));
+  const choose = (i, id) => {
+    const it = items[i];
+    const next = pages.find((p) => p.id === id);
+    const auto = !it.label || it.label === pageOf(pages, it)?.title;
+    patch(i, { ...toPage(next), label: auto ? next?.title || '' : it.label });
+  };
   // Moves an item together with its children.
   function move(from, to) {
     const end = blockEnd(items, from);
@@ -52,6 +63,11 @@ function Editor() {
     change(items.map((it, j) => (j >= i && j < end ? { ...it, depth: it.depth + step } : it)));
   }
   async function save() {
+    const missing = Object.entries(menus).find(([, list]) => list.some((it) => !pageOf(pages, it)));
+    if (missing) {
+      setKey(missing[0]);
+      return dialog.alert(`Select a page for every item in ${MENUS[missing[0]]}, or delete the item.`, 'Page not selected');
+    }
     try {
       await api.websites.updateGlobalStyles(websiteId, { menus });
       setStatus('Saved');
@@ -68,13 +84,15 @@ function Editor() {
         <div className="flex gap-2">
           {Object.entries(MENUS).map(([k, label]) => <button key={k} type="button" onClick={() => setKey(k)} className={`rounded-lg px-4 py-2 text-sm ${key === k ? 'bg-violet-600 text-white' : 'border bg-white'}`}>{label} <code className="opacity-70">{k}</code></button>)}
         </div>
-        <datalist id="page-urls">{pages.map((p) => <option key={p.id} value={`/${p.slug}`}>{p.title}</option>)}</datalist>
         <div className="space-y-2 rounded-xl border bg-white p-4">
           {items.map((it, i) => (
             <div key={it.id} onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); const from = e.dataTransfer.getData('nav'); if (from !== '') move(Number(from), i); }} style={{ marginLeft: it.depth * 36 }} className="flex flex-wrap items-center gap-2 rounded-lg border p-2">
               <span draggable onDragStart={(e) => e.dataTransfer.setData('nav', i)} className="cursor-grab px-1">⋮⋮</span>
               <input className={input} placeholder="Label" value={it.label} onChange={(e) => patch(i, { label: e.target.value })} />
-              <input className={input} placeholder="/our-story" list="page-urls" value={it.url} onChange={(e) => patch(i, { url: e.target.value })} />
+              <select className={`${input} ${it.pageId ? '' : 'border-red-400'}`} aria-label="Page" value={it.pageId || ''} onChange={(e) => choose(i, e.target.value)}>
+                <option value="">Select a page</option>
+                {pages.map((p) => <option key={p.id} value={p.id}>{p.title} (/{p.slug}){p.status === 'published' ? '' : ' - draft'}</option>)}
+              </select>
               <label className="text-xs"><input type="checkbox" checked={!!it.newTab} onChange={(e) => patch(i, { newTab: e.target.checked })} /> New tab</label>
               <button type="button" className={small} title="Outdent" disabled={!it.depth} onClick={() => indent(i, -1)}>←</button>
               <button type="button" className={small} title="Indent" disabled={!i || it.depth >= 2 || it.depth > items[i - 1].depth} onClick={() => indent(i, 1)}>→</button>

@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { useDialog } from './Dialog';
 import { TOKEN, cssOf, parseStyle, plain } from './rich';
 
 // value <-> list of { ch, s } (one entry per character)
@@ -68,6 +69,7 @@ function select(root, a, b) {
 const tool = 'rounded px-2 py-1 hover:bg-gray-100 disabled:text-gray-300';
 
 export default function RichField({ label, value = '', onChange, max = 400 }) {
+  const dialog = useDialog();
   const box = useRef(null);
   const last = useRef(null);
   const range = useRef([0, 0]);
@@ -133,9 +135,11 @@ export default function RichField({ label, value = '', onChange, max = 400 }) {
     emit(next);
   };
 
-  const addLink = () => {
+  const addLink = async () => {
     if (range.current[0] === range.current[1]) return setHint('Select some words first');
-    const url = window.prompt('Link address (https://..., mailto:..., #section). Leave empty to remove the link.', 'https://');
+    const selection = range.current;
+    const url = await dialog.prompt({ title: 'Add link', message: 'https://..., mailto:... or #section. Leave empty to remove the link.', value: 'https://', ok: 'Apply' });
+    range.current = selection;
     if (url !== null) style('l', url && url !== 'https://' ? encodeURIComponent(url) : '');
   };
 

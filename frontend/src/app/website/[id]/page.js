@@ -133,7 +133,7 @@ const publishWebsite = async () => {
             <p className="text-sm text-gray-500">/{website.slug} · {website.status} · {website.description || 'No description'}</p>
           </div>
           <div className="flex flex-wrap gap-2">
-            <a href={`/preview/${websiteId}`} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 rounded-lg bg-[#5048E5] px-4 py-2 text-sm font-medium text-white shadow-md shadow-indigo-300/50 hover:bg-[#4038C9]"><Icon name="Preview" />Preview site</a>
+            {website?.status === 'published' && <a href={`/${website.slug}`} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 rounded-lg bg-black px-4 py-2 text-sm font-medium text-white shadow-md hover:bg-gray-700"><Icon name="Preview" />Preview site</a>}
             <button type="button" onClick={publishWebsite} disabled={publishing || !website} className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium text-white shadow-md ${website?.status === 'published' ? 'bg-red-600 hover:bg-red-700' : 'bg-emerald-600 hover:bg-emerald-700'}`}>{publishing ? 'Working...' : website?.status === 'published' ? 'Unpublish' : 'Publish'}</button>
             <Link href={`/builder/${websiteId}`} className={outline}><Icon name="Builder" />Visual builder</Link>
           </div>

@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { api } from '@/lib/api';
+import { useDialog } from '@/components/Dialog';
 
 const field = 'w-full rounded-xl border border-gray-200 bg-slate-50 px-4 py-3 text-sm text-gray-900 outline-none focus:border-[#5048E5] focus:bg-white focus:ring-4 focus:ring-indigo-100';
 
@@ -36,8 +37,9 @@ export default function AdminTemplates() {
     }
   };
 
+  const dialog = useDialog();
   const remove = async (template) => {
-    if (!window.confirm(`Delete "${template.name}"?`)) return;
+    if (!(await dialog.confirm({ title: 'Confirm delete', message: `Delete "${template.name}"?`, ok: 'Delete', danger: true }))) return;
     setError('');
     try {
       await api.admin.removeTemplate(template.id);

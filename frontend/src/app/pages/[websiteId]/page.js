@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useAuth } from '@/context/AuthContext';
 import { api } from '@/lib/api';
+import { useDialog } from '@/components/Dialog';
 import DashboardShell from '@/components/DashboardShell';
 
 
@@ -122,8 +123,9 @@ function Pages() {
     } catch (e) { setError(e.message); }
   };
 
+  const dialog = useDialog();
   const remove = async (p) => {
-    if (!window.confirm(`Delete "${p.title}"? Related navigation items will be removed from menus automatically on save.`)) return;
+    if (!(await dialog.confirm({ title: 'Confirm delete', message: `Delete "${p.title}"? Related navigation items will be removed from menus automatically on save.`, ok: 'Delete', danger: true }))) return;
     setError('');
     try {
       if (p.isHomepage) {
@@ -217,7 +219,7 @@ function Pages() {
                       <span className={`rounded-full border px-2 py-0.5 text-xs font-medium ${p.status === 'published' ? 'border-black bg-black text-white' : 'border-gray-200 bg-gray-100 text-gray-700'}`}>{p.status}</span>
                       {p.isHomepage && <span className="rounded-full border border-black px-2 py-0.5 text-xs font-medium text-black">Homepage</span>}
                     </div>
-                    <p className="mt-1 truncate text-sm text-gray-500">/{(p.slug || 'home')} · SEO: {(p.seoTitle || '').slice(0, 60) || '—'}</p>
+                    <p className="mt-1 truncate text-sm text-gray-500">/{(p.slug || 'home')}</p>
                   </div>
                 </div>
                 <div className="flex flex-wrap gap-2">

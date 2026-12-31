@@ -46,7 +46,7 @@ function NavList({ items, navigation, websiteId }) {
 
 const stamp = (el, pageId) => ({ ...el, pageId, ...(el.children && { children: el.children.map((c) => stamp(c, pageId)) }) });
 
-function renderElement(el, navigation, settings) {
+export function renderElement(el, navigation, settings) {
   return <Fragment key={el.id}>{elementBody(el, navigation, settings)}</Fragment>;
 }
 
@@ -99,12 +99,10 @@ function elementBody(el, navigation, settings) {
   }
 }
 
-export default function PublicSite({ data }) {
-  const device = useDevice();
-  const { website, page, header, footer, navigation } = data || {};
-  if (!website || !page) return null;
-
-  const settings = { ...data.settings, websiteId: data.base || website.id };
+// One frame for builder, preview and live site, so all three look the same.
+export function SiteFrame({ data, device, minHeight = '100vh', wrapHeader = (n) => n, wrapFooter = (n) => n, children }) {
+  const { page, header, footer, navigation } = data;
+  const settings = { ...data.settings, websiteId: data.base || data.website.id };
   const g = settings.globalStyles || {};
   const chrome = (g.chrome || g.menus) && { ...EMPTY, ...g.chrome, menus: g.menus };
 
@@ -112,14 +110,8 @@ export default function PublicSite({ data }) {
   const headerEls = pick(header);
   const footerEls = pick(footer);
 
-  return (
+  const top = (
     <>
-      <title>{page.seoTitle || page.title}</title>
-      {page.seoDescription && <meta name="description" content={page.seoDescription} />}
-      {page.globalStyles?.canonical && <link rel="canonical" href={page.globalStyles.canonical} />}
-      {page.globalStyles?.noindex && <meta name="robots" content="noindex" />}
-      <style>{themeCss(g)}</style>
-      <div className="site" style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
         {chrome ? (
           !page.hideHeader && <SiteHeader chrome={chrome} name={settings.name} navigation={navigation} websiteId={settings.websiteId} />
         ) : header ? (
@@ -136,13 +128,13 @@ export default function PublicSite({ data }) {
             </div>
           </header>
         )}
-
-        <main style={{ flex: 1, width: '100%', boxSizing: 'border-box', maxWidth: '1100px', margin: '0 auto', padding: '24px', display: 'flex', flexWrap: 'wrap', alignItems: 'flex-start', alignContent: 'flex-start' }}>
-          {(page.layout?.elements || []).map((el) => el.type === 'section' ? renderElement(stamp(el, page.id), navigation, settings) : <div key={el.id} style={{ width: '100%' }}>{renderElement(el, navigation, settings)}</div>)}
-        </main>
+    </>
+  );
+  const bottom = (
+    <>
 
         {chrome ? (
-          !page.hideFooter && <SiteFooter chrome={chrome} name={settings.name} websiteId={website.id} base={settings.websiteId} />
+          !page.hideFooter && <SiteFooter chrome={chrome} name={settings.name} websiteId={data.website.id} base={settings.websiteId} />
         ) : footer ? (
           <footer style={{ background: footer.elements?.[0]?.styles?.background || '#fff', borderTop: '1px solid #000', padding: '24px', color: '#000', marginTop: '40px' }}>
             <div style={{ maxWidth: '1100px', margin: '0 auto' }}>{footerEls.map((el) => renderElement(el, navigation, settings))}</div>
@@ -152,7 +144,38 @@ export default function PublicSite({ data }) {
             <div style={{ maxWidth: '1100px', margin: '0 auto' }}>© {new Date().getFullYear()} {settings.name}</div>
           </footer>
         )}
-      </div>
+    </>
+  );
+
+  return (
+    <div className="site" style={{ minHeight, display: 'flex', flexDirection: 'column' }}>
+      {wrapHeader(top)}
+      <main style={{ flex: 1, width: '100%', boxSizing: 'border-box', maxWidth: '1100px', margin: '0 auto', padding: '24px', display: 'flex', flexWrap: 'wrap', alignItems: 'flex-start', alignContent: 'flex-start' }}>
+        {children}
+      </main>
+      {wrapFooter(bottom)}
+    </div>
+  );
+}
+
+export default function PublicSite({ data }) {
+  const device = useDevice();
+  const { website, page, navigation } = data || {};
+  if (!website || !page) return null;
+
+  const settings = { ...data.settings, websiteId: data.base || website.id };
+
+  return (
+    <>
+      <title>{page.seoTitle || page.title}</title>
+      {page.seoDescription && <meta name="description" content={page.seoDescription} />}
+      {settings.logo && <link rel="icon" href={settings.logo} />}
+      {page.globalStyles?.canonical && <link rel="canonical" href={page.globalStyles.canonical} />}
+      {page.globalStyles?.noindex && <meta name="robots" content="noindex" />}
+      <style>{themeCss(settings.globalStyles)}</style>
+      <SiteFrame data={data} device={device}>
+        {(page.layout?.elements || []).map((el) => el.type === 'section' ? renderElement(stamp(el, page.id), navigation, settings) : <div key={el.id} style={{ width: '100%' }}>{renderElement(el, navigation, settings)}</div>)}
+      </SiteFrame>
     </>
   );
 }

@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { api } from '@/lib/api';
+import { useDialog } from '@/components/Dialog';
 
 export default function AdminUsers() {
   const [users, setUsers] = useState([]);
@@ -16,8 +17,9 @@ export default function AdminUsers() {
       .finally(() => setLoading(false));
   }, []);
 
+  const dialog = useDialog();
   const remove = async (id) => {
-    if (!window.confirm('Delete user?')) return;
+    if (!(await dialog.confirm({ title: 'Delete user?', ok: 'Delete', danger: true }))) return;
     setError('');
     try {
       await api.admin.removeUser(id);

@@ -6,11 +6,12 @@ export const DEFAULTS = {
   button: { type: 'filled', background: '#000000', color: '#ffffff', hover: '#333333', active: '#111111', border: '1px solid transparent', padding: '10px 20px', borderRadius: '6px', fontWeight: '600', shadow: 'none', transition: '0.2s', disabledOpacity: '0.5' },
 };
 export const FONTS = ['Inter', 'Roboto', 'Poppins', 'Lato', 'Montserrat', 'DM Sans', 'Playfair Display', 'Arial', 'Georgia'];
-export const withDefaults = (g = {}) => ({ ...DEFAULTS, ...g, gradient: { ...DEFAULTS.gradient, ...g.gradient }, heading: { ...DEFAULTS.heading, ...g.heading }, body: { ...DEFAULTS.body, ...g.body }, button: { ...DEFAULTS.button, ...g.button } });
+export const withDefaults = (g = {}) => ({ ...DEFAULTS, ...g, gradient: { ...DEFAULTS.gradient, ...(g && g.gradient) }, heading: { ...DEFAULTS.heading, ...(g && g.heading) }, body: { ...DEFAULTS.body, ...(g && g.body) }, button: { ...DEFAULTS.button, ...(g && g.button) } });
 
-export function themeCss(g) {
+// device: the builder forces a screen size; live pages use media queries
+export function themeCss(g, device) {
   const { heading: h, body: b, button: x, ...c } = withDefaults(g);
-  const grad = g.gradient || DEFAULTS.gradient;
+  const grad = (g && g.gradient) || DEFAULTS.gradient;
   const bg = grad.enabled ? `${grad.type}-gradient(${grad.color1}, ${grad.color2})` : c.background;
   const btnType = x.type === 'filled' ? `background:${x.background};color:${x.color}` : x.type === 'dark' ? 'background:#111827;color:#fff' : x.type === 'outline' ? `background:transparent;color:${x.color};border:1px solid currentColor` : `background:transparent;color:${x.color};text-decoration:underline`;
   const google = [...new Set([h.fontFamily, b.fontFamily])].filter((f) => !['Arial', 'Georgia'].includes(f) && FONTS.includes(f));
@@ -26,6 +27,5 @@ ${[1, 2, 3, 4, 5, 6].map((n) => `.site h${n}{font-size:${h[`h${n}`]}}`).join('')
 .site p,.site li,.site blockquote,.site h1,.site h2,.site h3,.site h4,.site h5,.site h6{overflow-wrap:break-word}
 .site [class*="flex"] > *{min-width:0}
 .site [class*="grid"] > *{min-width:0}
-@media(max-width:1024px){.site{font-size:${b.tabletSize}}}
-@media(max-width:768px){.site{font-size:${b.mobileSize}}}`;
+${!device ? `@media(max-width:1024px){.site{font-size:${b.tabletSize}}}\n@media(max-width:768px){.site{font-size:${b.mobileSize}}}` : device === 'desktop' ? '' : `.site{font-size:${device === 'tablet' ? b.tabletSize : b.mobileSize}}`}`;
 }

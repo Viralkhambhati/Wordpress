@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useAuth } from '@/context/AuthContext';
 import { api } from '@/lib/api';
+import { useDialog } from '@/components/Dialog';
 import DashboardShell from '@/components/DashboardShell';
 
 
@@ -92,8 +93,9 @@ function MediaLibrary() {
     } catch (e) { setError(e.message); }
   };
 
+  const dialog = useDialog();
   const remove = async (media) => {
-    if (!window.confirm(`Delete "${media.originalName}"? It will be blocked if it is still in use.`)) return;
+    if (!(await dialog.confirm({ title: 'Confirm delete', message: `Delete "${media.originalName}"? It will be blocked if it is still in use.`, ok: 'Delete', danger: true }))) return;
     setError('');
     try {
       await api.media.remove(media.id);

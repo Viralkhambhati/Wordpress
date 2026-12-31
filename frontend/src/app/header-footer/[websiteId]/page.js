@@ -5,6 +5,9 @@ import { useParams, useRouter } from 'next/navigation';
 import DashboardShell from '@/components/DashboardShell';
 import { useAuth } from '@/context/AuthContext';
 import { api } from '@/lib/api';
+import { useDialog } from '@/components/Dialog';
+import { pageOf, toPage } from '@/lib/links';
+import { themeCss } from '@/components/theme';
 import { EMPTY, TYPES, SiteHeader, SiteFooter } from '@/components/Chrome';
 
 const input = 'w-full rounded-lg border border-gray-200 px-3 py-2 text-sm';
@@ -18,6 +21,8 @@ export default function HeaderFooterPage() {
 function Editor() {
   const { websiteId } = useParams();
   const router = useRouter();
+  const dialog = useDialog();
+  const [pages, setPages] = useState([]);
   const { user, loading } = useAuth();
   const [site, setSite] = useState(null);
   const [c, setC] = useState(EMPTY);
@@ -27,7 +32,13 @@ function Editor() {
   useEffect(() => { if (!loading && !user) router.replace('/login'); }, [loading, user, router]);
   useEffect(() => {
     if (!user) return;
-    api.websites.get(websiteId).then((w) => { setSite(w); setC({ ...EMPTY, ...w.globalStyles?.chrome }); }).catch((e) => setStatus(e.message));
+    Promise.all([api.websites.get(websiteId), api.pages.list(websiteId)]).then(([w, list]) => {
+      const chrome = { ...EMPTY, ...w.globalStyles?.chrome };
+      for (const k of ['primary', 'secondary']) chrome[k] = { ...chrome[k], ...toPage(pageOf(list, chrome[k])) };
+      setSite(w);
+      setPages(list);
+      setC(chrome);
+    }).catch((e) => setStatus(e.message));
   }, [user, websiteId]);
 
   const set = (key, value) => { setC((old) => ({ ...old, [key]: value })); setStatus('Unsaved changes'); };
@@ -41,6 +52,10 @@ function Editor() {
   }
 
   async function save() {
+    if (['primary', 'secondary'].some((k) => c[k].text && !c[k].pageId)) {
+      setTab('header');
+      return dialog.alert('Select a page for each button, or clear its text to hide the button.', 'Page not selected');
+    }
     setStatus('Saving...');
     try {
       await api.websites.updateGlobalStyles(websiteId, { chrome: c });
@@ -66,7 +81,16 @@ function Editor() {
       </label>
     );
   }
-  const group = (key) => Object.entries(c[key]).map(([k, v]) => field(k, v, (next) => set(key, { ...c[key], [k]: next })));
+  const pageSelect = (key) => (
+    <label key="url" className="block space-y-1 text-sm">
+      <span>Page</span>
+      <select className={input} value={c[key].pageId || ''} onChange={(e) => set(key, { ...c[key], ...toPage(pages.find((p) => p.id === e.target.value)) })}>
+        <option value="">Select a page</option>
+        {pages.map((p) => <option key={p.id} value={p.id}>{p.title} (/{p.slug}){p.status === 'published' ? '' : ' - draft'}</option>)}
+      </select>
+    </label>
+  );
+  const group = (key) => Object.entries(c[key]).filter(([k]) => k !== 'pageId').map(([k, v]) => (k === 'url' ? pageSelect(key) : field(k, v, (next) => set(key, { ...c[key], [k]: next }))));
   const card = (title, body) => <div className="space-y-3 rounded-xl border border-black bg-white p-4"><h3 className="font-semibold text-black">{title}</h3>{body}</div>;
 
   return (
@@ -76,8 +100,9 @@ function Editor() {
           <h1 className="text-2xl font-semibold">Header &amp; Footer</h1>
           <div className="flex items-center gap-3 text-sm"><span>{status}</span><button type="button" onClick={save} disabled={!site} className="rounded-lg bg-black px-4 py-2 text-white">Save</button></div>
         </div>
-        <div className="overflow-hidden rounded-xl border" onClickCapture={(e) => e.preventDefault()}>
-          {tab === 'header' ? <SiteHeader chrome={c} name={site?.name} websiteId={websiteId} /> : <SiteFooter chrome={c} name={site?.name} websiteId={websiteId} />}
+        <style>{themeCss(site?.globalStyles)}</style>
+        <div className="site overflow-hidden rounded-xl border" onClickCapture={(e) => e.preventDefault()}>
+          {tab === 'header' ? <SiteHeader chrome={{ ...c, menus: site?.globalStyles?.menus }} name={site?.name} websiteId={websiteId} /> : <SiteFooter chrome={{ ...c, menus: site?.globalStyles?.menus }} name={site?.name} websiteId={websiteId} />}
         </div>
         <div className="flex gap-2">
           {['header', 'newsletter', 'footer'].map((t) => <button key={t} type="button" onClick={() => setTab(t)} className={`rounded-lg px-4 py-2 text-sm capitalize border border-black ${tab === t ? 'bg-black text-white' : 'text-black hover:bg-gray-100'}`}>{t}</button>)}

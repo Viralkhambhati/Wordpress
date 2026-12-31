@@ -22,10 +22,10 @@ async function site(req, res) {
   const page = req.params.slug
     ? published.find((p) => p.slug === req.params.slug)
     : published.find((p) => p.isHomepage) || published[0];
-  if (page) return res.json(await build(website, page));
+  if (page) return res.json(await build(website, page, true));
   const custom = published.find((p) => p.slug === '404');
   if (!custom) return res.status(404).json({ error: 'Page not found' });
-  res.status(404).json(await build(website, custom));
+  res.status(404).json(await build(website, custom, true));
 }
 
 function resolveLayout(row, inline) {
@@ -35,7 +35,29 @@ function resolveLayout(row, inline) {
   return null;
 }
 
-async function build(website, page) {
+// Header/footer links follow the selected page (even after a slug change).
+// Links to missing pages (or, on the live site, drafts) are left out.
+function resolveLinks(styles, pages) {
+  const find = (it) => (it.pageId
+    ? pages.find((p) => String(p.id) === String(it.pageId))
+    : pages.find((p) => it.url === `/${p.slug}` || (it.url === '/' && p.isHomepage)));
+  const list = (items = []) => items.flatMap((it) => {
+    const p = find(it);
+    return p ? [{ ...it, url: `/${p.slug}` }] : [];
+  });
+  const out = { ...styles };
+  if (out.menus) out.menus = Object.fromEntries(Object.entries(out.menus).map(([k, v]) => [k, list(v)]));
+  if (out.chrome) {
+    out.chrome = { ...out.chrome, links: list(out.chrome.links) };
+    for (const k of ['primary', 'secondary']) {
+      const button = out.chrome[k];
+      if (button) out.chrome[k] = { ...button, url: list([button])[0]?.url ?? null };
+    }
+  }
+  return out;
+}
+
+async function build(website, page, live = false) {
   const header = page.hideHeader
     ? null
     : (page.headerId
@@ -70,7 +92,9 @@ async function build(website, page) {
     }
   }
 
+  const pages = await findByWebsite(website.id);
   const w = website.toJSON();
+  w.globalStyles = resolveLinks(w.globalStyles, live ? pages.filter((p) => p.status === 'published') : pages);
   const pg = page.toJSON();
   return {
     website: w,

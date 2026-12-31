@@ -13,8 +13,8 @@ export function link(url, websiteId) {
 
 export const EMPTY = {
   logo: '', alt: '', links: [],
-  primary: { text: 'Register Interest', url: '/connect?interest=registerInterest', type: 'filled', newTab: false },
-  secondary: { text: 'Login', url: '/connect', type: 'dark', newTab: false },
+  primary: { text: 'Register Interest', url: null, type: 'filled', newTab: false },
+  secondary: { text: 'Login', url: null, type: 'dark', newTab: false },
   news: { show: true, heading: 'Subscribe to our newsletter', text: 'Get updates in your inbox.', placeholder: "What's your e-mail?" },
   footer: { logo: '', alt: '', address: '', company: '', country: '', copyright: 'All rights reserved.', year: '2026', legal: '' },
 };
@@ -46,13 +46,13 @@ export function SiteHeader({ chrome, name, navigation = [], websiteId }) {
   const links = chrome.menus?.main?.length ? chrome.menus.main : chrome.links.length ? chrome.links : navigation;
   const mobile = chrome.menus?.mobile?.length ? chrome.menus.mobile : links;
   return (
-    <header className="flex flex-wrap items-center justify-between gap-4 border-b border-black bg-white px-6 py-4 text-gray-900">
+    <header className="@container relative z-30 flex flex-wrap items-center justify-between gap-4 border-b border-black bg-white px-6 py-4 text-gray-900">
       <a href={link('/', websiteId)}>{chrome.logo ? <img src={chrome.logo} alt={chrome.alt || name} className="max-h-11" /> : <b className="text-xl">{name}</b>}</a>
-      <nav className="hidden text-sm md:block"><Menu items={links} websiteId={websiteId} /></nav>
-      <button type="button" className="md:hidden" aria-label="Menu" onClick={() => setOpen(!open)}>☰</button>
-      {open && <nav className="order-last w-full md:hidden"><Menu items={mobile} websiteId={websiteId} stack /></nav>}
+      <nav className="hidden text-sm @min-[768px]:block"><Menu items={links} websiteId={websiteId} /></nav>
+      <button type="button" className="@min-[768px]:hidden" aria-label="Menu" onClick={() => setOpen(!open)}>☰</button>
+      {open && <nav className="order-last w-full @min-[768px]:hidden"><Menu items={mobile} websiteId={websiteId} stack /></nav>}
       <div className="flex gap-2">
-        {[chrome.primary, chrome.secondary].map((b, i) => b.text && <a key={i} href={link(b.url, websiteId)} {...tab(b.newTab)} className={b.type === 'filled' ? 'cms-btn text-sm' : `rounded-md px-4 py-2 text-sm font-medium ${TYPES[b.type]}`} style={b.type === 'filled' ? undefined : { color: b.type === 'dark' ? '#fff' : 'inherit' }}>{b.text} →</a>)}
+        {[chrome.primary, chrome.secondary].map((b, i) => b.text && b.url !== null && <a key={i} href={link(b.url, websiteId)} {...tab(b.newTab)} className={b.type === 'filled' ? 'cms-btn text-sm' : `rounded-md px-4 py-2 text-sm font-medium ${TYPES[b.type]}`} style={b.type === 'filled' ? undefined : { color: b.type === 'dark' ? '#fff' : 'inherit' }}>{b.text} →</a>)}
       </div>
     </header>
   );
