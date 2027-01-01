@@ -12,8 +12,11 @@ export default function LiveSite() {
   const [error, setError] = useState(null);
 
   useEffect(() => {
-    fetch(`${publicApiBase()}/api/public/site/${siteSlug}${slug ? `/${slug}` : ''}`)
+    const url = `${publicApiBase()}/api/public/site/${siteSlug}${slug ? `/${slug}` : ''}`;
+    let status = 'no response';
+    fetch(url)
       .then(async (res) => {
+        status = `HTTP ${res.status}${res.redirected ? `, redirected to ${res.url}` : ''}`;
         const body = await res.json();
         // a custom page with slug "404" arrives with status 404 and a page body
         if (!res.ok && !body.page) return setError({ status: res.status, text: body.error });
@@ -26,7 +29,7 @@ export default function LiveSite() {
         if (ROOT_DOMAIN && sub && !usesSubdomain(website)) return window.location.replace(mainUrl(website, path) + rest);
         setData(body);
       })
-      .catch(() => setError({ status: 0, text: 'Could not load the website' }));
+      .catch((e) => setError({ status: 0, text: 'Could not load the website', detail: `${url} | ${status} | ${e.message}` }));
   }, [siteSlug, slug]);
 
   // error and data only exist in the browser, so window is safe to read below
@@ -38,6 +41,7 @@ export default function LiveSite() {
       <p style={{ fontSize: 'clamp(72px, 20vw, 160px)', fontWeight: 800, lineHeight: 1, color: '#6366f1' }}>{error.status === 404 ? '404' : 'Oops'}</p>
       <h1 style={{ fontSize: 28, fontWeight: 700 }}>{error.status === 404 ? 'Page not found' : 'Something went wrong'}</h1>
       <p style={{ color: '#6b7280' }}>{error.text}</p>
+      {error.detail && <p style={{ color: '#6b7280', fontSize: 12, wordBreak: 'break-all' }}>{error.detail}</p>}
       {slug && <a href={home} style={{ background: '#4f46e5', color: '#fff', padding: '10px 24px', borderRadius: 8 }}>Go to home page</a>}
     </main>
   );
