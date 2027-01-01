@@ -1,9 +1,12 @@
 const { hashPassword, verifyPassword, signToken } = require('../utils/auth');
 const { create: createUser, findByEmail } = require('../models/User');
 
+const isProduction = (process.env.FRONTEND_URL || '').startsWith('https://') || process.env.NODE_ENV === 'production';
+
 const COOKIE_OPTIONS = {
   httpOnly: true,
-  sameSite: 'lax',
+  sameSite: isProduction ? 'none' : 'lax',
+  secure: isProduction,
   path: '/',
 };
 

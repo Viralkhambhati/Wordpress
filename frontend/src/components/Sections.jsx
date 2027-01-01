@@ -121,7 +121,8 @@ const contentStyle = {
         const data = Object.fromEntries([...new FormData(form)].filter(([k]) => k !== 'password'));
         setStatus('Sending...');
         const envBase = (process.env.NEXT_PUBLIC_BACKEND_URL || '').replace(/\/+$/, '');
-        const base = envBase ? envBase : 'http://localhost:5000';
+        const isLocalhost = typeof window !== 'undefined' && window.location.hostname === 'localhost';
+        const base = envBase ? envBase : (isLocalhost ? 'http://localhost:5000' : '');
         const res = await fetch(`${base}/api/forms`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pageId: section.pageId, form: c.name, data }) }).catch(() => null);
         if (res?.ok) form.reset();
         setStatus(res?.ok ? c.success : 'Could not send. Please try again.');

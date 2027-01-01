@@ -7,13 +7,15 @@ const sequelize = require('./config/pg');
 const app = express();
 const PORT = process.env.PORT || 5000;
 
-const frontendOrigin = process.env.FRONTEND_URL || (process.env.NODE_ENV === 'production' ? '*' : 'http://localhost:3000');
-const corsOptions = { credentials: true };
-if (frontendOrigin === '*') {
-  corsOptions.origin = (origin, cb) => cb(null, origin || true);
-} else {
-  corsOptions.origin = frontendOrigin;
-}
+const allowedOrigins = (process.env.FRONTEND_URL || '').split(',').map(s => s.trim()).filter(Boolean);
+if (!allowedOrigins.length) allowedOrigins.push('*');
+const corsOptions = {
+  origin: (origin, cb) => {
+    if (!origin || allowedOrigins.includes('*') || allowedOrigins.includes(origin)) cb(null, true);
+    else cb(new Error('Not allowed by CORS'));
+  },
+  credentials: true,
+};
 app.use(cors(corsOptions));
 app.use(express.json({ limit: '2mb' }));
 app.use(express.urlencoded({ extended: true }));

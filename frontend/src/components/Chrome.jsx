@@ -71,7 +71,8 @@ export function SiteFooter({ chrome, name, websiteId, base = websiteId }) {
     e.preventDefault();
     try {
       const envBase = (process.env.NEXT_PUBLIC_BACKEND_URL || '').replace(/\/+$/, '');
-      const base = envBase ? envBase : 'http://localhost:5000';
+      const isLocalhost = typeof window !== 'undefined' && window.location.hostname === 'localhost';
+      const base = envBase ? envBase : (isLocalhost ? 'http://localhost:5000' : '');
       const res = await fetch(`${base}/api/public/subscribe/${websiteId}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email }) });
       if (!res.ok) throw new Error();
       setMessage('Thank you for subscribing.');

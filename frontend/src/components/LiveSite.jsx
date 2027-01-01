@@ -12,7 +12,8 @@ export default function LiveSite() {
 
   useEffect(() => {
     const envBase = (process.env.NEXT_PUBLIC_BACKEND_URL || '').replace(/\/+$/, '');
-    const base = envBase ? envBase : 'http://localhost:5000';
+    const isLocalhost = typeof window !== 'undefined' && window.location.hostname === 'localhost';
+    const base = envBase ? envBase : (isLocalhost ? 'http://localhost:5000' : '');
     fetch(`${base}/api/public/site/${siteSlug}${slug ? `/${slug}` : ''}`)
       .then(async (res) => {
         const body = await res.json();
