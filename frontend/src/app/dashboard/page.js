@@ -1,4 +1,5 @@
 'use client';
+import { siteUrl } from '@/lib/site';
 import Skeleton, { SkeletonList } from '@/components/Skeleton';
 import MobileNav from '@/components/MobileNav';
 import { LayoutDashboard, Home, Briefcase, Mail, Globe, CircleCheck, Pencil, Archive, PanelLeft, Plus } from 'lucide-react';
@@ -40,7 +41,7 @@ function WebsiteList({ title, subtitle, items, empty }) {
                 <div className="min-w-0">
                   <p className="truncate font-medium text-gray-900">{w.name}</p>
                   <p className="truncate text-sm text-gray-500">
-                    /{w.slug}
+                    {siteUrl(w)}
                     {w.updatedAt && ` · ${new Date(w.updatedAt).toLocaleDateString('en-GB')}`}
                   </p>
                 </div>
@@ -49,7 +50,7 @@ function WebsiteList({ title, subtitle, items, empty }) {
               <div className="mt-2 flex gap-2">
                 <Link href={`/website/${w.id}`} className={action}>Manage</Link>
                 <Link href={`/builder/${w.id}`} className={action}>Edit</Link>
-                <a href={`/${w.slug}`} target="_blank" rel="noopener noreferrer" className={action}>Preview</a>
+                <a href={siteUrl(w)} target="_blank" rel="noopener noreferrer" className={action}>Preview</a>
               </div>
             </li>
           ))}

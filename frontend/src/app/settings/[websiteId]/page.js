@@ -7,6 +7,7 @@ import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useAuth } from '@/context/AuthContext';
 import { api } from '@/lib/api';
+import { ROOT_DOMAIN, siteUrl } from '@/lib/site';
 import DashboardShell from '@/components/DashboardShell';
 import { useToast } from '@/components/Toast';
 
@@ -34,7 +35,7 @@ function SiteSettings() {
   const toast = useToast();
   const [website, setWebsite] = useState(null);
   const [pages, setPages] = useState([]);
-  const [form, setForm] = useState({ name: '', slug: '', description: '', url: '' });
+  const [form, setForm] = useState({ name: '', slug: '', publishMode: 'path', description: '', url: '' });
   const [homepageId, setHomepageId] = useState('');
   const [logo, setLogo] = useState('');
   const [favicon, setFavicon] = useState('');
@@ -49,7 +50,7 @@ function SiteSettings() {
     const [w, p] = await Promise.all([api.websites.get(websiteId), api.pages.list(websiteId)]);
     setWebsite(w);
     setPages(p);
-    setForm({ name: w.name, slug: w.slug, description: w.description || '', url: w.url || '' });
+    setForm({ name: w.name, slug: w.slug, publishMode: w.publishMode || 'path', description: w.description || '', url: w.url || '' });
     setHomepageId(String(p.find((x) => x.isHomepage)?.id || p[0]?.id || ''));
     setLogo(w.logo || '');
     setFavicon(w.favicon || '');
@@ -68,6 +69,7 @@ function SiteSettings() {
       const updated = await api.websites.updateSettings(websiteId, {
         name: form.name,
         slug: form.slug || slugify(form.name),
+        publishMode: form.publishMode,
         description: form.description,
         url: form.url,
       });
@@ -159,11 +161,32 @@ function SiteSettings() {
                 <input className={field} required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
               </label>
               <div>
-                <label className={label}>Subdomain / slug
+                <label className={label}>Website slug
                   <input className={field} required value={form.slug} onChange={(e) => setForm({ ...form, slug: slugify(e.target.value) })} />
                 </label>
-                <p className="mt-1 text-xs text-gray-500">Used for future subdomain hosting: {form.slug || 'your-site'}.domain</p>
+                <p className="mt-1 text-xs text-gray-500">Used in your published website address.</p>
               </div>
+              <fieldset className="sm:col-span-2">
+                <legend className={label}>Publish website as</legend>
+                <div className="mt-2 grid gap-3 sm:grid-cols-2">
+                  {[
+                    ['path', 'Path', `${ROOT_DOMAIN || 'domain'}/${form.slug || 'your-site'}`],
+                    ['subdomain', 'Subdomain', `${form.slug || 'your-site'}.${ROOT_DOMAIN || 'domain'}`],
+                  ].map(([value, title, example]) => {
+                    const disabled = value === 'subdomain' && !ROOT_DOMAIN;
+                    return (
+                      <label key={value} className={`flex gap-3 rounded-lg border p-3 ${form.publishMode === value ? 'border-black bg-gray-100' : 'border-gray-200'} ${disabled ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'}`}>
+                        <input type="radio" name="publishMode" value={value} checked={form.publishMode === value} disabled={disabled} onChange={() => setForm({ ...form, publishMode: value })} />
+                        <span className="min-w-0">
+                          <span className="block text-sm font-medium text-gray-900">{title}</span>
+                          <span className="block break-all text-xs text-gray-500">{example}</span>
+                        </span>
+                      </label>
+                    );
+                  })}
+                </div>
+                {!ROOT_DOMAIN && <p className="mt-2 text-xs text-gray-500">Subdomain publishing is not set up on this platform yet.</p>}
+              </fieldset>
               <label className={`${label} sm:col-span-2`}>Website description
                 <textarea className={field} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} rows={3} placeholder="Describe your website" />
               </label>
@@ -189,10 +212,11 @@ function SiteSettings() {
             <div className={`${card} p-5`}>
               <h2 className="mb-2 text-sm font-semibold text-gray-900">Preview</h2>
               <div className="space-y-1 text-sm text-gray-700">
-                <p><span className="text-gray-500">Slug:</span> /{website.slug}</p>
+                <p className="break-all"><span className="text-gray-500">Address:</span> {siteUrl(website)}</p>
                 <p><span className="text-gray-500">Homepage:</span> {pages.find((p) => String(p.id) === homepageId)?.title || '—'}</p>
                 <p><span className="text-gray-500">Status:</span> {website.status}</p>
               </div>
+              {website.status === 'published' && <a href={siteUrl(website)} target="_blank" rel="noopener noreferrer" className="mr-4 mt-3 inline-block text-sm font-medium text-black hover:underline">Open live website</a>}
               <a href={`/preview/${websiteId}`} target="_blank" rel="noopener noreferrer" className="mt-3 inline-block text-sm font-medium text-black hover:underline">Open website preview <ArrowRight size={14} className="inline align-[-2px]" aria-hidden="true" /></a>
             </div>
           </div>

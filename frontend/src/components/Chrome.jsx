@@ -2,14 +2,16 @@
 import { ChevronDown, Menu as MenuIcon, ArrowRight } from 'lucide-react';
 
 import { useState } from 'react';
+import { publicApiBase } from '@/lib/site';
 
 export function link(url, websiteId) {
   if (!url) return '#';
   if (/^(https?:|mailto:|tel:|#)/i.test(url)) return url;
   if (url.startsWith('www.')) return `https://${url}`;
-  const root = String(websiteId).startsWith('/') ? websiteId : `/preview/${websiteId}`;
+  // base is "/slug" on the main domain and "/" on a subdomain
+  const root = String(websiteId).startsWith('/') ? String(websiteId).replace(/\/$/, '') : `/preview/${websiteId}`;
   const path = `/${url.replace(/^\/+/, '')}`.replace(/^\/(?=$|[?#])/, '');
-  return `${root}${path}`;
+  return `${root}${path}` || '/';
 }
 
 export const EMPTY = {
@@ -70,10 +72,7 @@ export function SiteFooter({ chrome, name, websiteId, base = websiteId }) {
   async function subscribe(e) {
     e.preventDefault();
     try {
-      const envBase = (process.env.NEXT_PUBLIC_BACKEND_URL || '').replace(/\/+$/, '');
-      const isLocalhost = typeof window !== 'undefined' && window.location.hostname === 'localhost';
-      const base = envBase ? envBase : (isLocalhost ? 'http://localhost:5000' : '');
-      const res = await fetch(`${base}/api/public/subscribe/${websiteId}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email }) });
+      const res = await fetch(`${publicApiBase()}/api/public/subscribe/${websiteId}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email }) });
       if (!res.ok) throw new Error();
       setMessage('Thank you for subscribing.');
       setEmail('');

@@ -18,6 +18,11 @@ const Website = sequelize.define('websites', {
     defaultValue: 'draft' 
   },
   globalStyles: DataTypes.JSON,
+  publishMode: {
+    type: DataTypes.STRING,
+    allowNull: false,
+    defaultValue: 'path'
+  },
   description: DataTypes.TEXT,
   url: DataTypes.STRING,
   logo: DataTypes.STRING,

@@ -7,6 +7,7 @@ import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { useAuth } from '@/context/AuthContext';
 import { api } from '@/lib/api';
+import { siteUrl } from '@/lib/site';
 import DashboardShell from '@/components/DashboardShell';
 
 
@@ -132,10 +133,10 @@ const publishWebsite = async () => {
         <div className={`${card} mb-6 flex flex-wrap items-center justify-between gap-4 p-5`}>
           <div>
             <h1 className="text-2xl font-bold text-black">{website.name}</h1>
-            <p className="text-sm text-gray-500">/{website.slug} · {website.status} · {website.description || 'No description'}</p>
+            <p className="text-sm text-gray-500">{siteUrl(website)} · {website.status} · {website.description || 'No description'}</p>
           </div>
           <div className="flex flex-wrap gap-2">
-            {website?.status === 'published' && <a href={`/${website.slug}`} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 rounded-lg bg-black px-4 py-2 text-sm font-medium text-white shadow-md hover:bg-gray-700"><Icon name="Preview" />Preview site</a>}
+            {website?.status === 'published' && <a href={siteUrl(website)} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 rounded-lg bg-black px-4 py-2 text-sm font-medium text-white shadow-md hover:bg-gray-700"><Icon name="Preview" />Preview site</a>}
             <button type="button" onClick={publishWebsite} disabled={publishing || !website} className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium text-white shadow-md ${website?.status === 'published' ? 'bg-red-600 hover:bg-red-700' : 'bg-black hover:bg-gray-700'}`}>{publishing ? 'Working...' : website?.status === 'published' ? 'Unpublish' : 'Publish'}</button>
             <Link href={`/builder/${websiteId}`} className={outline}><Icon name="Builder" />Visual builder</Link>
           </div>
