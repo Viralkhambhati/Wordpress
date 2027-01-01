@@ -30,13 +30,12 @@ export function siteUrl(website, path = '') {
 // Address on the main domain, used to leave a subdomain when the site is in path mode.
 export const mainUrl = (website, path = '') => `${protocol}://${APP_HOST || ROOT_DOMAIN}/${website.slug}${path}`;
 
-// Backend origin for the public (visitor) requests.
+// Backend origin for the public (visitor) requests. A configured backend (e.g. on
+// Render) is used on the main domain and on subdomains alike.
 export function publicApiBase() {
   const envBase = (process.env.NEXT_PUBLIC_BACKEND_URL || '').replace(/\/+$/, '');
-  if (typeof window === 'undefined') return envBase;
-  const { hostname, host } = window.location;
+  if (envBase || typeof window === 'undefined') return envBase;
+  const { hostname } = window.location;
   const local = hostname === 'localhost' || hostname.endsWith('.localhost');
-  // on a live subdomain stay same-origin, vercel.json sends /api to the backend
-  if (subdomainOf(host) && !local) return '';
-  return envBase || (local ? 'http://localhost:5000' : '');
+  return local ? 'http://localhost:5000' : '';
 }
