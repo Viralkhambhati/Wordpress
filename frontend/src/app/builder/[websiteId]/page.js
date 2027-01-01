@@ -379,7 +379,7 @@ function Builder() {
   }
 
 async function preview() {
-    const url = (slug) => `/preview/${websiteId}/${slug}`;
+    const url = (slug) => `${window.location.origin}/preview/${websiteId}/${slug}`;
     if (!dirty) return window.open(url(page.slug), '_blank');
     const message = page.status === 'published' ? 'This page is published, so saving also updates the live website.' : 'Preview shows the saved version of the page.';
     const tab = window.open('', '_blank');
