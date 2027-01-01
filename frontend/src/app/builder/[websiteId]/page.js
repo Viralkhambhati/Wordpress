@@ -378,16 +378,16 @@ function Builder() {
     setBusy(false);
   }
 
-  async function preview() {
+async function preview() {
     const url = (slug) => `/preview/${websiteId}/${slug}`;
     if (!dirty) return window.open(url(page.slug), '_blank');
     const message = page.status === 'published' ? 'This page is published, so saving also updates the live website.' : 'Preview shows the saved version of the page.';
-    if (!(await dialog.confirm({ title: 'Save before preview?', message, ok: 'Save and preview' }))) return;
     const tab = window.open('', '_blank');
+    if (!(await dialog.confirm({ title: 'Save before preview?', message, ok: 'Save and preview' }))) { tab?.close(); return; }
     const p = await save();
     if (!p) tab?.close();
     else if (tab) tab.location.href = url(p.slug);
-  }
+}
 
   async function upload(file, done) {
     if (!file) return;
